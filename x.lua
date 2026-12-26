@@ -1,4 +1,5 @@
 -- LocalScript: Bike Drag 201m - HUD chuẩn (Bật/Tắt HUD, Boost, Đồng hồ 201m, Speed 1x-1000x)
+-- Đặt trong: StarterPlayer > StarterPlayerScripts
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -10,6 +11,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 local MIN_MULT = 1
 local MAX_MULT = 1000
 local TRACK_DISTANCE = 201
+local STUD_TO_M = 0.28
 local currentMult = 1
 local boostEnabled = false
 local hudVisible = true
@@ -23,7 +25,7 @@ local runDistance = 0
 local bestTime = nil
 local lastSeatPos = nil
 
--- Xóa HUD cũ nếu respawn
+-- Xóa HUD cũ
 local old = playerGui:FindFirstChild("BikeDrag201HUD")
 if old then
 	old:Destroy()
@@ -44,7 +46,7 @@ toggleHudBtn.Size = UDim2.fromOffset(118, 38)
 toggleHudBtn.Position = UDim2.new(0, 16, 0.5, -135)
 toggleHudBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 31)
 toggleHudBtn.TextColor3 = Color3.fromRGB(0, 225, 255)
-toggleHudBtn.Font = Enum.Enum.Font.GothamBold
+toggleHudBtn.Font = Enum.Font.GothamBold
 toggleHudBtn.TextSize = 14
 toggleHudBtn.Text = "HUD: BẬT"
 toggleHudBtn.Active = true
@@ -53,6 +55,7 @@ toggleHudBtn.Parent = gui
 Instance.new("UICorner", toggleHudBtn).CornerRadius = UDim.new(0, 10)
 
 local hudStroke = Instance.new("UIStroke", toggleHudBtn)
+hudStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 hudStroke.Color = Color3.fromRGB(0, 210, 255)
 hudStroke.Thickness = 1.5
 
@@ -83,7 +86,7 @@ local function makeLabel(parent, name, size, pos, text, color, alignX, font)
 	lbl.Text = text
 	lbl.TextColor3 = color or Color3.fromRGB(240, 246, 255)
 	lbl.TextXAlignment = alignX or Enum.TextXAlignment.Left
-	lbl.Font = font or Enum.Enum.Font.GothamBold
+	lbl.Font = font or Enum.Font.GothamBold
 	lbl.TextScaled = true
 	lbl.Parent = parent
 
@@ -101,7 +104,7 @@ local function makeButton(parent, name, size, pos, text, bgColor)
 	btn.Position = pos
 	btn.BackgroundColor3 = bgColor
 	btn.TextColor3 = Color3.new(1, 1, 1)
-	btn.Font = Enum.Enum.Font.GothamBold
+	btn.Font = Enum.Font.GothamBold
 	btn.TextScaled = true
 	btn.Text = text
 	btn.AutoButtonColor = true
@@ -119,7 +122,7 @@ end
 makeLabel(panel, "Title", UDim2.new(0.62, -14, 0, 28), UDim2.fromOffset(14, 10), "BIKE DRAG 201M", Color3.fromRGB(255, 255, 255))
 local multBadge = makeLabel(panel, "MultBadge", UDim2.new(0.26, 0, 0, 26), UDim2.new(0.71, 0, 0, 11), "1x", Color3.fromRGB(0, 225, 255), Enum.TextXAlignment.Right)
 
--- Hàng thông số: Tốc độ, Quãng đường 201m, Thời gian
+-- Hàng thông số
 local speedLbl = makeLabel(panel, "SpeedLbl", UDim2.new(0.34, -10, 0, 22), UDim2.fromOffset(14, 44), "0 KM/H", Color3.fromRGB(125, 211, 252))
 local distLbl = makeLabel(panel, "DistLbl", UDim2.new(0.33, 0, 0, 22), UDim2.new(0.34, 0, 0, 44), "0.0 / 201m", Color3.fromRGB(255, 255, 255), Enum.TextXAlignment.Center)
 local timeLbl = makeLabel(panel, "TimeLbl", UDim2.new(0.31, -14, 0, 22), UDim2.new(0.67, 0, 0, 44), "0.00s", Color3.fromRGB(74, 222, 128), Enum.TextXAlignment.Right)
@@ -231,6 +234,7 @@ end
 sliderTrack.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		dragging = true
+		panel.Draggable = false -- không kéo cả bảng khi đang chỉnh slider
 		updateSlider(input)
 	end
 end)
@@ -244,6 +248,7 @@ end)
 UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		dragging = false
+		panel.Draggable = true
 	end
 end)
 
@@ -253,12 +258,10 @@ btnBoost.MouseButton1Click:Connect(function()
 	refreshBoostButton()
 end)
 
-btnReset201.MouseButton1Click:Connect(function()
-	resetRun()
-end)
+btnReset201.MouseButton1Click:Connect(resetRun)
 
 btnMax.MouseButton1Click:Connect(function()
-	setMultiplier(1000)
+	setMultiplier(MAX_MULT)
 	boostEnabled = true
 	refreshBoostButton()
 end)
@@ -304,8 +307,7 @@ RunService.Heartbeat:Connect(function(dt)
 
 	local vel = seat.AssemblyLinearVelocity
 	local speedStuds = vel.Magnitude
-	local speedKmh = speedStuds * 0.28 -- quy đổi ước lượng cho game Roblox
-	speedLbl.Text = string.format("%.0f KM/H", speedKmh)
+	speedLbl.Text = string.format("%.0f KM/H", speedStuds * STUD_TO_M * 3.6)
 
 	-- Đo quãng đường 201m
 	local pos = seat.Position
@@ -314,31 +316,43 @@ RunService.Heartbeat:Connect(function(dt)
 			runActive = true
 			runStartTime = os.clock()
 		end
-		if runActive and not runFinished then
-			runDistance += (pos - lastSeatPos).Magnitude
-			runElapsed = os.clock() - runStartTime
-			if runDistance >= TRACK_DISTANCE then
-				runDistance = TRACK_DISTANCE
-				runFinished = true
-				runActive = false
-				if not bestTime or runElapsed < bestTime then
-					bestTime = runElapsed
-				end
-			end
+		if runActive then
+			runDistance += (pos - lastSeatPos).Magnitude * STUD_TO_M
 		end
 	end
 	lastSeatPos = pos
 
-	local ratio = math.clamp(runDistance / TRACK_DISTANCE, 0, 1)
-	progFill.Size = UDim2.new(ratio, 0, 1, 0)
+	-- Đồng hồ chạy liên tục, kể cả khi xe chậm lại
+	if runActive then
+		runElapsed = os.clock() - runStartTime
+		if runDistance >= TRACK_DISTANCE then
+			runDistance = TRACK_DISTANCE
+			runFinished = true
+			runActive = false
+			if not bestTime or runElapsed < bestTime then
+				bestTime = runElapsed
+			end
+		end
+	end
+
+	progFill.Size = UDim2.new(math.clamp(runDistance / TRACK_DISTANCE, 0, 1), 0, 1, 0)
 	distLbl.Text = string.format("%.1f / 201m", runDistance)
 	timeLbl.Text = string.format("%.2fs", runElapsed)
 
-	-- Áp dụng boost khi bật
-	if boostEnabled and currentMult > 1 then
-		local dir = speedStuds > 1 and vel.Unit or seat.CFrame.LookVector
-		local nextSpeed = math.min(speedStuds + currentMult * 2.2 * dt, 12000)
-		seat.AssemblyLinearVelocity = dir * nextSpeed
+	-- Áp dụng boost khi bật (chỉ khi đang ga, giữ nguyên vận tốc rơi)
+	local flat = Vector3.new(vel.X, 0, vel.Z)
+	local throttling
+	if seat:IsA("VehicleSeat") then
+		throttling = seat.ThrottleFloat > 0
+	else
+		throttling = flat.Magnitude > 1
+	end
+
+	if boostEnabled and currentMult > 1 and throttling then
+		local look = seat.CFrame.LookVector
+		local dir = flat.Magnitude > 1 and flat.Unit or Vector3.new(look.X, 0, look.Z).Unit
+		local nextSpeed = math.min(flat.Magnitude + currentMult * 2.2 * dt, 12000)
+		seat.AssemblyLinearVelocity = dir * nextSpeed + Vector3.new(0, vel.Y, 0)
 		statusLbl.Text = string.format("BOOST %dx | Best: %s", currentMult, bestText)
 	else
 		statusLbl.Text = string.format("Xe: %s | Best: %s", seat.Name, bestText)
