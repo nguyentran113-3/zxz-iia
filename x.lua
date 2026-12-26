@@ -1,261 +1,141 @@
--- LocalScript: Bike Drag 201m - Speed Multiplier HUD (up to 1000x)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+local lp = Players.LocalPlayer
+local parentGui = (gethui and gethui()) or lp:WaitForChild("PlayerGui")
 
--- Cấu hình
-local MAX_MULTIPLIER = 1000
-local MIN_MULTIPLIER = 1
-local currentMultiplier = 1
-local enabled = true
-
--- Xóa HUD cũ nếu respawn
-local oldGui = playerGui:FindFirstChild("DragSpeedHUD")
-if oldGui then
-	oldGui:Destroy()
+for _, v in ipairs(parentGui:GetChildren()) do
+	if v.Name == "DragSpeedHUD_Fix" then v:Destroy() end
 end
 
--- Tạo ScreenGui
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "DragSpeedHUD"
-screenGui.ResetOnSpawn = false
-screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-screenGui.Parent = playerGui
+local sg = Instance.new("ScreenGui")
+sg.Name = "DragSpeedHUD_Fix"
+sg.ResetOnSpawn = false
+sg.DisplayOrder = 999999
+sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+sg.Parent = parentGui
 
--- Khung chính (HUD hiện đại, bo góc, viền sáng)
-local frame = Instance.new("Frame")
-frame.Name = "MainPanel"
-frame.Size = UDim2.new(0, 320, 0, 175)
-frame.Position = UDim2.new(0.5, -160, 0.78, -90)
-frame.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
-frame.BackgroundTransparency = 0.08
-frame.BorderSizePixel = 0
-frame.Active = true
-frame.Draggable = true -- Cho phép kéo thả HUD (hoặc dùng custom drag bên dưới)
-frame.Parent = screenGui
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(300, 155)
+main.Position = UDim2.fromScale(0.5, 0.5) - UDim2.fromOffset(150, 77)
+main.BackgroundColor3 = Color3.fromRGB(18, 22, 30)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.ZIndex = 10
+main.Parent = sg
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 14)
-corner.Parent = frame
-
-local stroke = Instance.new("UIStroke")
+local stroke = Instance.new("UIStroke", main)
 stroke.Color = Color3.fromRGB(0, 210, 255)
 stroke.Thickness = 1.5
-stroke.Transparency = 0.25
-stroke.Parent = frame
 
-local gradient = Instance.new("UIGradient")
-gradient.Color = ColorSequence.new{
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 28, 38)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 14, 20))
-}
-gradient.Rotation = 90
-gradient.Parent = frame
-
--- Header
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -90, 0, 34)
-title.Position = UDim2.new(0, 14, 0, 6)
-title.BackgroundTransparency = 1
-title.Text = "BIKE DRAG 201M • HUD"
-title.TextColor3 = Color3.fromRGB(240, 248, 255)
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Font = Enum.Enum.Font.GothamBold
-title.TextSize = 15
-title.Parent = frame
-
-local badge = Instance.new("TextLabel")
-badge.Size = UDim2.new(0, 64, 0, 22)
-badge.Position = UDim2.new(1, -78, 0, 12)
-badge.BackgroundColor3 = Color3.fromRGB(0, 175, 230)
-badge.Text = "1x"
-badge.TextColor3 = Color3.new(1, 1, 1)
-badge.Font = Enum.Enum.Font.GothamBold
-badge.TextSize = 12
-badge.Parent = frame
-Instance.new("UICorner", badge).CornerRadius = UDim.new(0, 8)
-
--- Trạng thái xe & tốc độ thực tế
-local statusLabel = Instance.new("TextLabel")
-statusLabel.Size = UDim2.new(1, -28, 0, 20)
-statusLabel.Position = UDim2.new(0, 14, 0, 40)
-statusLabel.BackgroundTransparency = 1
-statusLabel.Text = "Xe: Chưa ngồi xe | 0 SPS"
-statusLabel.TextColor3 = Color3.fromRGB(165, 180, 200)
-statusLabel.TextXAlignment = Enum.TextXAlignment.Left
-statusLabel.Font = Enum.Enum.Font.GothamMedium
-statusLabel.TextSize = 12
-statusLabel.Parent = frame
-
--- Thanh kéo Slider (dùng thang log để dễ chỉnh từ 1x đến 1000x)
-local sliderBg = Instance.new("Frame")
-sliderBg.Name = "SliderBg"
-sliderBg.Size = UDim2.new(1, -28, 0, 14)
-sliderBg.Position = UDim2.new(0, 14, 0, 74)
-sliderBg.BackgroundColor3 = Color3.fromRGB(35, 42, 58)
-sliderBg.BorderSizePixel = 0
-sliderBg.Parent = frame
-Instance.new("UICorner", sliderBg).CornerRadius = UDim.new(1, 0)
-
-local sliderFill = Instance.new("Frame")
-sliderFill.Size = UDim2.new(0, 0, 1, 0)
-sliderFill.BackgroundColor3 = Color3.fromRGB(0, 220, 255)
-sliderFill.BorderSizePixel = 0
-sliderFill.Parent = sliderBg
-Instance.new("UICorner", sliderFill).CornerRadius = UDim.new(1, 0)
-
-local knob = Instance.new("TextButton")
-knob.Size = UDim2.new(0, 22, 0, 22)
-knob.Position = UDim2.new(0, -11, 0.5, -11)
-knob.BackgroundColor3 = Color3.new(1, 1, 1)
-knob.Text = ""
-knob.AutoButtonColor = false
-knob.Parent = sliderBg
-Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
-
--- Nút preset nhanh & Toggle
-local function makeBtn(text, posX, width, color)
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(0, width, 0, 32)
-	btn.Position = UDim2.new(0, posX, 0, 104)
-	btn.BackgroundColor3 = color
-	btn.Text = text
-	btn.TextColor3 = Color3.new(1, 1, 1)
-	btn.Font = Enum.Enum.Font.GothamBold
-	btn.TextSize = 12
-	btn.Parent = frame
-	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
-	return btn
+local function lbl(text, y, h, size, color)
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, -20, 0, h)
+	t.Position = UDim2.fromOffset(10, y)
+	t.BackgroundTransparency = 1
+	t.Text = text
+	t.TextColor3 = color or Color3.new(1,1,1)
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.Font = Enum.Enum.Font.GothamBold
+	t.TextSize = size
+	t.ZIndex = 20
+	t.Parent = main
+	return t
 end
 
-local btn1x = makeBtn("1x", 14, 52, Color3.fromRGB(45, 52, 68))
-local btn50x = makeBtn("50x", 72, 56, Color3.fromRGB(30, 110, 165))
-local btn1000x = makeBtn("1000x", 134, 74, Color3.fromRGB(220, 55, 95))
-local btnToggle = makeBtn("ON", 214, 92, Color3.fromRGB(22, 163, 74))
+local title = lbl("BIKE DRAG 201M • 1x", 8, 24, 14, Color3.fromRGB(0, 225, 255))
+local status = lbl("Xe: Chưa ngồi | 0 SPS", 34, 18, 12, Color3.fromRGB(190, 200, 215))
 
-local hint = Instance.new("TextLabel")
-hint.Size = UDim2.new(1, -28, 0, 20)
-hint.Position = UDim2.new(0, 14, 0, 145)
-hint.BackgroundTransparency = 1
-hint.Text = "Phím [RightShift] ẩn/hiện HUD • Thang log 1x → 1000x"
-hint.TextColor3 = Color3.fromRGB(120, 135, 155)
-hint.TextXAlignment = Enum.TextXAlignment.Left
-hint.Font = Enum.Enum.Font.Gotham
-hint.TextSize = 11
-hint.Parent = frame
+local mult = 1
+local enabled = true
 
--- Chuyển đổi 0..1 <-> 1..1000 (log scale)
-local function alphaToMultiplier(alpha)
-	alpha = math.clamp(alpha, 0, 1)
-	return math.floor((MIN_MULTIPLIER * (MAX_MULTIPLIER / MIN_MULTIPLIER) ^ alpha) + 0.5)
-end
+local bar = Instance.new("TextButton")
+bar.Size = UDim2.new(1, -20, 0, 22)
+bar.Position = UDim2.fromOffset(10, 62)
+bar.BackgroundColor3 = Color3.fromRGB(40, 50, 68)
+bar.Text = ""
+bar.AutoButtonColor = false
+bar.ZIndex = 20
+bar.Parent = main
+Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
 
-local function multiplierToAlpha(mult)
-	mult = math.clamp(mult, MIN_MULTIPLIER, MAX_MULTIPLIER)
-	return math.log(mult / MIN_MULTIPLIER) / math.log(MAX_MULTIPLIER / MIN_MULTIPLIER)
-end
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new(0, 0, 1, 0)
+fill.BackgroundColor3 = Color3.fromRGB(0, 210, 255)
+fill.BorderSizePixel = 0
+fill.ZIndex = 21
+fill.Parent = bar
+Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
 
-local function setMultiplier(mult)
-	currentMultiplier = math.clamp(math.floor(mult + 0.5), MIN_MULTIPLIER, MAX_MULTIPLIER)
-	local alpha = multiplierToAlpha(currentMultiplier)
-	sliderFill.Size = UDim2.new(alpha, 0, 1, 0)
-	knob.Position = UDim2.new(alpha, -11, 0.5, -11)
-	badge.Text = tostring(currentMultiplier) .. "x"
-end
-
--- Xử lý kéo slider
 local dragging = false
-
-local function updateFromInput(input)
-	local absPos = sliderBg.AbsolutePosition.X
-	local absSize = sliderBg.AbsoluteSize.X
-	if absSize <= 0 then return end
-	local alpha = (input.Position.X - absPos) / absSize
-	setMultiplier(alphaToMultiplier(alpha))
+local function setMult(m)
+	mult = math.clamp(math.floor(m + 0.5), 1, 1000)
+	local a = math.log(mult) / math.log(1000)
+	fill.Size = UDim2.new(a, 0, 1, 0)
+	title.Text = "BIKE DRAG 201M • " .. mult .. "x"
 end
 
-knob.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = true
+local function upd(input)
+	local a = math.clamp((input.Position.X - bar.AbsolutePosition.X) / math.max(bar.AbsoluteSize.X, 1), 0, 1)
+	setMult(1000 ^ a)
+end
+
+bar.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		dragging = true; upd(i)
 	end
 end)
-
-sliderBg.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = true
-		updateFromInput(input)
+UserInputService.InputChanged:Connect(function(i)
+	if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+		upd(i)
 	end
 end)
-
-UserInputService.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-		updateFromInput(input)
-	end
-end)
-
-UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+UserInputService.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
 		dragging = false
 	end
 end)
 
--- Nút preset
-btn1x.MouseButton1Click:Connect(function() setMultiplier(1) end)
-btn50x.MouseButton1Click:Connect(function() setMultiplier(50) end)
-btn1000x.MouseButton1Click:Connect(function() setMultiplier(1000) end)
-
-btnToggle.MouseButton1Click:Connect(function()
-	enabled = not enabled
-	btnToggle.Text = enabled and "ON" or "OFF"
-	btnToggle.BackgroundColor3 = enabled and Color3.fromRGB(22, 163, 74) or Color3.fromRGB(100, 116, 139)
-end)
-
--- Ẩn/hiện HUD bằng RightShift
-UserInputService.InputBegan:Connect(function(input, processed)
-	if not processed and input.KeyCode == Enum.KeyCode.RightShift then
-		frame.Visible = not frame.Visible
-	end
-end)
-
--- Tìm ghế xe người chơi đang ngồi
-local function getActiveSeat()
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	if humanoid and humanoid.SeatPart then
-		local part = humanoid.SeatPart
-		if part:IsA("VehicleSeat") or part:IsA("Seat") then
-			return part
-		end
-	end
-	return nil
+local function mkBtn(txt, x, w, col, cb)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.fromOffset(w, 34)
+	b.Position = UDim2.fromOffset(x, 102)
+	b.BackgroundColor3 = col
+	b.Text = txt
+	b.TextColor3 = Color3.new(1,1,1)
+	b.Font = Enum.Enum.Font.GothamBold
+	b.TextSize = 12
+	b.ZIndex = 20
+	b.Parent = main
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+	b.MouseButton1Click:Connect(cb)
 end
 
--- Áp dụng boost tốc độ theo hướng mũi xe
+mkBtn("1x", 10, 56, Color3.fromRGB(55,65,85), function() setMult(1) end)
+mkBtn("1000x", 72, 86, Color3.fromRGB(220,55,95), function() setMult(1000) end)
+mkBtn("ON/OFF", 164, 126, Color3.fromRGB(22,163,74), function() enabled = not enabled end)
+
+local function getSeat()
+	local h = lp.Character and lp.Character:FindFirstChildOfClass("Humanoid")
+	local p = h and h.SeatPart
+	return (p and (p:IsA("VehicleSeat") or p:IsA("Seat"))) and p or nil
+end
+
 RunService.Heartbeat:Connect(function(dt)
-	local seat = getActiveSeat()
+	local seat = getSeat()
 	if not seat then
-		statusLabel.Text = "Xe: Chưa ngồi xe | 0 SPS"
+		status.Text = "Xe: Chưa ngồi | 0 SPS"
 		return
 	end
-
-	local speed = seat.AssemblyLinearVelocity.Magnitude
-	statusLabel.Text = string.format("Xe: %s | %.0f SPS", seat.Name, speed)
-
-	if not enabled or currentMultiplier <= 1 then
-		return
+	local v = seat.AssemblyLinearVelocity
+	status.Text = string.format("Xe: %s | %.0f SPS", seat.Name, v.Magnitude)
+	if enabled and mult > 1 then
+		local dir = v.Magnitude > 1 and v.Unit or seat.CFrame.LookVector
+		local nextSpd = math.min(v.Magnitude + mult * 2 * dt, 12000)
+		seat.AssemblyLinearVelocity = dir * nextSpd
 	end
-
-	-- Tăng tốc nhẹ theo khung hình để tránh nổ vật lý tức thì ở 1000x
-	local forward = seat.CFrame.LookVector
-	local targetBoost = math.min(currentMultiplier, 1000) * 1.35 * dt
-	local currentVel = seat.AssemblyLinearVelocity
-	local cappedSpeed = math.min(speed + targetBoost, 12000) -- trần an toàn tránh NaN/fling
-
-	local direction = speed > 1 and currentVel.Unit or forward
-	seat.AssemblyLinearVelocity = direction * cappedSpeed
 end)
-
-setMultiplier(1)
+setMult(1)
