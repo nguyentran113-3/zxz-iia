@@ -1,4 +1,5 @@
--- LocalScript: Bike Drag 201m - HUD chuẩn (Bật/Tắt HUD, Boost, Đồng hồ 201m, Speed 1x-1000x)
+-- LocalScript: Bike Drag 201m - Full HUD (Bật/Tắt HUD, Boost, Đồng hồ 201m, Speed 1x-1000x, Auto-detect Bike)
+-- Đặt trong: StarterPlayer > StarterPlayerScripts (Roblox Studio)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -23,8 +24,9 @@ local runElapsed = 0
 local runDistance = 0
 local bestTime = nil
 local lastSeatPos = nil
+local lastDiagText = "Xe: Chưa ngồi xe | Best: --"
 
--- Xóa HUD cũ
+-- Xóa HUD cũ nếu respawn
 local old = playerGui:FindFirstChild("BikeDrag201HUD")
 if old then
 	old:Destroy()
@@ -45,7 +47,7 @@ toggleHudBtn.Size = UDim2.fromOffset(118, 38)
 toggleHudBtn.Position = UDim2.new(0, 16, 0.5, -135)
 toggleHudBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 31)
 toggleHudBtn.TextColor3 = Color3.fromRGB(0, 225, 255)
-toggleHudBtn.Font = Enum.Enum.Font.GothamBold
+toggleHudBtn.Font = Enum.Font.GothamBold
 toggleHudBtn.TextSize = 14
 toggleHudBtn.Text = "HUD: BẬT"
 toggleHudBtn.Active = true
@@ -85,7 +87,7 @@ local function makeLabel(parent, name, size, pos, text, color, alignX, font)
 	lbl.Text = text
 	lbl.TextColor3 = color or Color3.fromRGB(240, 246, 255)
 	lbl.TextXAlignment = alignX or Enum.TextXAlignment.Left
-	lbl.Font = font or Enum.Enum.Font.GothamBold
+	lbl.Font = font or Enum.Font.GothamBold
 	lbl.TextScaled = true
 	lbl.Parent = parent
 
@@ -103,7 +105,7 @@ local function makeButton(parent, name, size, pos, text, bgColor)
 	btn.Position = pos
 	btn.BackgroundColor3 = bgColor
 	btn.TextColor3 = Color3.new(1, 1, 1)
-	btn.Font = Enum.Enum.Font.GothamBold
+	btn.Font = Enum.Font.GothamBold
 	btn.TextScaled = true
 	btn.Text = text
 	btn.AutoButtonColor = true
@@ -179,7 +181,7 @@ local btnBoost = makeButton(panel, "BtnBoost", UDim2.new(0.31, -6, 0, 36), UDim2
 local btnReset201 = makeButton(panel, "BtnReset201", UDim2.new(0.33, -6, 0, 36), UDim2.new(0.33, 4, 0, 148), "RESET 201M", Color3.fromRGB(37, 99, 235))
 local btnMax = makeButton(panel, "BtnMax", UDim2.new(0.31, -10, 0, 36), UDim2.new(0.67, 2, 0, 148), "1000X", Color3.fromRGB(225, 29, 72))
 
-local statusLbl = makeLabel(panel, "StatusLbl", UDim2.new(1, -28, 0, 24), UDim2.fromOffset(14, 196), "Xe: Chưa ngồi xe | Best: --", Color3.fromRGB(148, 163, 184))
+local statusLbl = makeLabel(panel, "StatusLbl", UDim2.new(1, -28, 0, 24), UDim2.fromOffset(14, 196), lastDiagText, Color3.fromRGB(148, 163, 184))
 
 -- Chuyển đổi thang logarit
 local function alphaToMult(alpha)
@@ -281,29 +283,51 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
--- Tìm khối vật lý chính của xe (hỗ trợ cả Seat/VehicleSeat lẫn xe custom)
+-- Tìm khối vật lý chính của xe (Seat / VehicleSeat -> fallback quét gần nhân vật)
 local function getVehicleRoot()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	local seat = hum and hum.SeatPart
 
 	if seat and seat:IsA("BasePart") then
 		local model = seat:FindFirstAncestorOfClass("Model")
 		if model and model ~= char then
-			local root = model.PrimaryPart or seat.AssemblyRootPart or seat
-			return root, seat, model.Name
+			return model.PrimaryPart or seat.AssemblyRootPart or seat, seat, model.Name
 		end
 		return seat.AssemblyRootPart or seat, seat, seat.Name
 	end
 
-	local hrp = char and char:FindFirstChild("HumanoidRootPart")
-	if hrp and hrp.AssemblyRootPart and hrp.AssemblyRootPart ~= hrp then
-		return hrp.AssemblyRootPart, nil, hrp.AssemblyRootPart.Name
+	if not hrp then
+		return nil, nil, nil
 	end
-	return nil, nil, nil
+
+	local bestRoot, bestName, bestDist = nil, nil, 14
+	for _, obj in ipairs(workspace:GetDescendants()) do
+		if obj:IsA("BasePart") and not obj.Anchored and not obj:IsDescendantOf(char) then
+			local dist = (obj.Position - hrp.Position).Magnitude
+			if dist < bestDist then
+				local model = obj:FindFirstAncestorOfClass("Model")
+				local lower = model and string.lower(model.Name) or ""
+				if model and (
+					model:FindFirstChildOfClass("VehicleSeat")
+					or model:FindFirstChildOfClass("Seat")
+					or string.find(lower, "bike")
+					or string.find(lower, "moto")
+					or string.find(lower, "drag")
+				) then
+					bestDist = dist
+					bestRoot = model.PrimaryPart or obj.AssemblyRootPart or obj
+					bestName = model.Name
+				end
+			end
+		end
+	end
+
+	return bestRoot, nil, bestName
 end
 
--- Vòng lặp cập nhật HUD & đo 201m
+-- Vòng lặp cập nhật HUD, đo 201m và áp dụng boost
 RunService.Heartbeat:Connect(function(dt)
 	local root, seat, bikeName = getVehicleRoot()
 	local bestText = bestTime and string.format("%.2fs", bestTime) or "--"
@@ -311,7 +335,7 @@ RunService.Heartbeat:Connect(function(dt)
 	if not root then
 		lastSeatPos = nil
 		speedLbl.Text = "0 KM/H"
-		statusLbl.Text = "Xe: Chưa ngồi xe | Best: " .. bestText
+		statusLbl.Text = "LỖI: Không tìm thấy xe | Best: " .. bestText
 		return
 	end
 
@@ -348,7 +372,7 @@ RunService.Heartbeat:Connect(function(dt)
 	distLbl.Text = string.format("%.1f / 201m", runDistance)
 	timeLbl.Text = string.format("%.2fs", runElapsed)
 
-	-- Kiểm tra ga: ưu tiên VehicleSeat, fallback theo tốc độ ngang / phím W/Up
+	-- Kiểm tra ga
 	local flat = Vector3.new(vel.X, 0, vel.Z)
 	local throttling = false
 	if seat and seat:IsA("VehicleSeat") then
@@ -358,15 +382,21 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 
 	if boostEnabled and currentMult > 1 and throttling then
+		local beforeSpd = flat.Magnitude
 		local look = root.CFrame.LookVector
 		local dir = flat.Magnitude > 2 and flat.Unit or Vector3.new(look.X, 0, look.Z).Unit
-		-- Tăng tốc rõ rệt theo hệ số, vẫn giữ trần để tránh NaN/văng khỏi map
 		local gain = (currentMult ^ 0.85) * 45 * dt
 		local nextSpeed = math.min(flat.Magnitude + gain, 4000)
 		root.AssemblyLinearVelocity = dir * nextSpeed + Vector3.new(0, vel.Y, 0)
-		statusLbl.Text = string.format("BOOST %dx | %s", currentMult, bikeName or "Bike")
+
+		task.defer(function()
+			if root and root.Parent then
+				local afterSpd = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z).Magnitude
+				statusLbl.Text = string.format("%s %dx | %.0f->%.0f SPS", bikeName or "Xe", currentMult, beforeSpd, afterSpd)
+			end
+		end)
 	else
-		statusLbl.Text = string.format("Xe: %s | Best: %s", bikeName or "Bike", bestText)
+		statusLbl.Text = string.format("Xe: %s | Best: %s", bikeName or "Xe", bestText)
 	end
 end)
 
