@@ -1,5 +1,4 @@
 -- LocalScript: Bike Drag 201m - HUD chuẩn (Bật/Tắt HUD, Boost, Đồng hồ 201m, Speed 1x-1000x)
--- Đặt trong: StarterPlayer > StarterPlayerScripts
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -46,7 +45,7 @@ toggleHudBtn.Size = UDim2.fromOffset(118, 38)
 toggleHudBtn.Position = UDim2.new(0, 16, 0.5, -135)
 toggleHudBtn.BackgroundColor3 = Color3.fromRGB(18, 22, 31)
 toggleHudBtn.TextColor3 = Color3.fromRGB(0, 225, 255)
-toggleHudBtn.Font = Enum.Font.GothamBold
+toggleHudBtn.Font = Enum.Enum.Font.GothamBold
 toggleHudBtn.TextSize = 14
 toggleHudBtn.Text = "HUD: BẬT"
 toggleHudBtn.Active = true
@@ -86,7 +85,7 @@ local function makeLabel(parent, name, size, pos, text, color, alignX, font)
 	lbl.Text = text
 	lbl.TextColor3 = color or Color3.fromRGB(240, 246, 255)
 	lbl.TextXAlignment = alignX or Enum.TextXAlignment.Left
-	lbl.Font = font or Enum.Font.GothamBold
+	lbl.Font = font or Enum.Enum.Font.GothamBold
 	lbl.TextScaled = true
 	lbl.Parent = parent
 
@@ -104,7 +103,7 @@ local function makeButton(parent, name, size, pos, text, bgColor)
 	btn.Position = pos
 	btn.BackgroundColor3 = bgColor
 	btn.TextColor3 = Color3.new(1, 1, 1)
-	btn.Font = Enum.Font.GothamBold
+	btn.Font = Enum.Enum.Font.GothamBold
 	btn.TextScaled = true
 	btn.Text = text
 	btn.AutoButtonColor = true
@@ -234,7 +233,7 @@ end
 sliderTrack.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 		dragging = true
-		panel.Draggable = false -- không kéo cả bảng khi đang chỉnh slider
+		panel.Draggable = false
 		updateSlider(input)
 	end
 end)
@@ -282,35 +281,46 @@ UserInputService.InputBegan:Connect(function(input, processed)
 	end
 end)
 
--- Tìm ghế xe đang ngồi
-local function getActiveSeat()
+-- Tìm khối vật lý chính của xe (hỗ trợ cả Seat/VehicleSeat lẫn xe custom)
+local function getVehicleRoot()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local part = hum and hum.SeatPart
-	if part and (part:IsA("VehicleSeat") or part:IsA("Seat")) then
-		return part
+	local seat = hum and hum.SeatPart
+
+	if seat and seat:IsA("BasePart") then
+		local model = seat:FindFirstAncestorOfClass("Model")
+		if model and model ~= char then
+			local root = model.PrimaryPart or seat.AssemblyRootPart or seat
+			return root, seat, model.Name
+		end
+		return seat.AssemblyRootPart or seat, seat, seat.Name
 	end
-	return nil
+
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hrp and hrp.AssemblyRootPart and hrp.AssemblyRootPart ~= hrp then
+		return hrp.AssemblyRootPart, nil, hrp.AssemblyRootPart.Name
+	end
+	return nil, nil, nil
 end
 
 -- Vòng lặp cập nhật HUD & đo 201m
 RunService.Heartbeat:Connect(function(dt)
-	local seat = getActiveSeat()
+	local root, seat, bikeName = getVehicleRoot()
 	local bestText = bestTime and string.format("%.2fs", bestTime) or "--"
 
-	if not seat then
+	if not root then
 		lastSeatPos = nil
 		speedLbl.Text = "0 KM/H"
 		statusLbl.Text = "Xe: Chưa ngồi xe | Best: " .. bestText
 		return
 	end
 
-	local vel = seat.AssemblyLinearVelocity
+	local vel = root.AssemblyLinearVelocity
 	local speedStuds = vel.Magnitude
 	speedLbl.Text = string.format("%.0f KM/H", speedStuds * STUD_TO_M * 3.6)
 
 	-- Đo quãng đường 201m
-	local pos = seat.Position
+	local pos = root.Position
 	if lastSeatPos and speedStuds > 6 then
 		if not runActive and not runFinished then
 			runActive = true
@@ -322,7 +332,6 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	lastSeatPos = pos
 
-	-- Đồng hồ chạy liên tục, kể cả khi xe chậm lại
 	if runActive then
 		runElapsed = os.clock() - runStartTime
 		if runDistance >= TRACK_DISTANCE then
@@ -339,23 +348,25 @@ RunService.Heartbeat:Connect(function(dt)
 	distLbl.Text = string.format("%.1f / 201m", runDistance)
 	timeLbl.Text = string.format("%.2fs", runElapsed)
 
-	-- Áp dụng boost khi bật (chỉ khi đang ga, giữ nguyên vận tốc rơi)
+	-- Kiểm tra ga: ưu tiên VehicleSeat, fallback theo tốc độ ngang / phím W/Up
 	local flat = Vector3.new(vel.X, 0, vel.Z)
-	local throttling
-	if seat:IsA("VehicleSeat") then
-		throttling = seat.ThrottleFloat > 0
+	local throttling = false
+	if seat and seat:IsA("VehicleSeat") then
+		throttling = seat.ThrottleFloat > 0.05
 	else
-		throttling = flat.Magnitude > 1
+		throttling = flat.Magnitude > 2 or UserInputService:IsKeyDown(Enum.KeyCode.W) or UserInputService:IsKeyDown(Enum.KeyCode.Up)
 	end
 
 	if boostEnabled and currentMult > 1 and throttling then
-		local look = seat.CFrame.LookVector
-		local dir = flat.Magnitude > 1 and flat.Unit or Vector3.new(look.X, 0, look.Z).Unit
-		local nextSpeed = math.min(flat.Magnitude + currentMult * 2.2 * dt, 12000)
-		seat.AssemblyLinearVelocity = dir * nextSpeed + Vector3.new(0, vel.Y, 0)
-		statusLbl.Text = string.format("BOOST %dx | Best: %s", currentMult, bestText)
+		local look = root.CFrame.LookVector
+		local dir = flat.Magnitude > 2 and flat.Unit or Vector3.new(look.X, 0, look.Z).Unit
+		-- Tăng tốc rõ rệt theo hệ số, vẫn giữ trần để tránh NaN/văng khỏi map
+		local gain = (currentMult ^ 0.85) * 45 * dt
+		local nextSpeed = math.min(flat.Magnitude + gain, 4000)
+		root.AssemblyLinearVelocity = dir * nextSpeed + Vector3.new(0, vel.Y, 0)
+		statusLbl.Text = string.format("BOOST %dx | %s", currentMult, bikeName or "Bike")
 	else
-		statusLbl.Text = string.format("Xe: %s | Best: %s", seat.Name, bestText)
+		statusLbl.Text = string.format("Xe: %s | Best: %s", bikeName or "Bike", bestText)
 	end
 end)
 
