@@ -1,1 +1,8 @@
-{ "private": true, "type": "module", "dependencies": { "@libsql/client": "^0.15.0" } }
+{
+  "name": "3mien-talk",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "pg": "^8.13.0"
+  }
+}
