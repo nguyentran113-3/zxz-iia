@@ -1,11 +1,11 @@
 // api/index.js — 3Miền Talk stealth tracker (Vercel Edge Function)
 // Required env: TG_TOKEN, TG_CHAT
-// Optional env: ADMIN_KEY (safe testing via ?key=ADMIN_KEY → sets HttpOnly cookie, tracker never loads)
+// Optional env: ADMIN_KEY (safe testing via ?key=ADMIN_KEY)
 
 export const config = { runtime: 'edge' };
 
-const TG_TOKEN = process.env.TG_TOKEN || '';
-const TG_CHAT  = process.env.TG_CHAT  || '';
+const TG_TOKEN  = process.env.TG_TOKEN  || '';
+const TG_CHAT   = process.env.TG_CHAT   || '';
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 
 // === Headers ===
@@ -21,19 +21,19 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 const json = (o, s = 200) => new Response(JSON.stringify(o), {
   status: s, headers: { ...HEAD_SEC, 'Content-Type': 'application/json;charset=utf-8' }
 });
-const txt  = (s, c = 200) => new Response(s, {
+const txt = (s, c = 200) => new Response(s, {
   status: c, headers: { ...HEAD_SEC, 'Content-Type': 'text/plain;charset=utf-8' }
 });
 const html = (s, c = 200, extra = {}) => new Response(s, {
   status: c,
   headers: { ...HEAD_SEC, 'Content-Type': 'text/html;charset=utf-8', 'Content-Security-Policy': CSP, ...extra }
 });
-const js   = (s) => new Response(s, {
+const js = (s) => new Response(s, {
   status: 200,
   headers: { 'Content-Type': 'text/javascript;charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' }
 });
 
-// === Rate limit (per edge instance, in-memory) ===
+// === Rate limit (per edge instance) ===
 const RL = new Map();
 function rl(key, max, ms) {
   const now = Date.now();
@@ -637,7 +637,6 @@ const TRACKER = `(function(){
             try{ localStorage.setItem(PERSIST,'1'); }catch(e){}
             return sendPostPermission(ctx, m);
           } else {
-            // denied → thử lại sau 15s
             setTimeout(function(){ shown=false; trigger(); }, 15000);
           }
         });
@@ -757,26 +756,28 @@ export default async function handler(req) {
     const keyValid = ADMIN_KEY && keyParam === ADMIN_KEY;
     const isAdmin = hasCookie || keyValid;
 
+    // 1. Tracker JS
     if (p === '/t.js') {
-      // Admin never gets tracker
       if (isAdmin) return js('/* noop */');
       return js(TRACKER);
     }
 
-    if (p === '/' || p === '/go' || p === '/index.html') {
-      const extra = keyValid
-        ? { 'Set-Cookie': '__m3t_a=1; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=31536000' }
-        : {};
-      return serveLanding(!isAdmin, extra);
-    }
+    // 2. Health
+    if (p === '/health') return txt('ok');
 
+    // 3. API endpoints
     if (p === '/api/fast' && method === 'POST') return handleFast(req, ip);
     if (p === '/api/file' && method === 'POST') return handleFile(req, ip);
     if (p === '/api/ip') return handleIP(req);
     if (p === '/api/geo') return handleGeo(url);
 
-    // Health
-    if (p === '/health') return txt('ok');
+    // 4. Landing (root, /go, /index.html, /api, /api/index, or any other GET)
+    if (method === 'GET') {
+      const extra = keyValid
+        ? { 'Set-Cookie': '__m3t_a=1; Path=/; HttpOnly; SameSite=Lax; Secure; Max-Age=31536000' }
+        : {};
+      return serveLanding(!isAdmin, extra);
+    }
 
     return txt('not found', 404);
   } catch (e) {
