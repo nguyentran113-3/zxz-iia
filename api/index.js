@@ -253,10 +253,10 @@ async function handleStartCommand(req, i) {
   }
   const channelId = (i.data.options || []).find(o => o.name === 'id_channel')?.value;
   if (!channelId) {
-    return json({ type: 4, data: { content: 'Missing `id_channel`.', flags: 64 } });
+    return json({ type: 4, data: { content: 'Missing id_channel.', flags: 64 } });
   }
   if (!DISCORD_CLIENT_ID) {
-    return json({ type: 4, data: { content: 'Missing env `DISCORD_CLIENT_ID`.', flags: 64 } });
+    return json({ type: 4, data: { content: 'Missing env DISCORD_CLIENT_ID.', flags: 64 } });
   }
 
   const host = req.headers.get('host') || '';
@@ -745,15 +745,15 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
     if(hideGo) $('go').style.display = 'none';
   }
 
-  // Browser / device
+  // Browser / device — dùng indexOf để không dính lỗi regex trong template string
   function browserInfo(ua){
-    if(/Edg\//.test(ua)) return 'Edge';
-    if(/OPR\//.test(ua)) return 'Opera';
-    if(/SamsungBrowser/.test(ua)) return 'Samsung Internet';
-    if(/CriOS/.test(ua)) return 'Chrome iOS';
-    if(/Chrome\//.test(ua)) return 'Chrome';
-    if(/FxiOS/.test(ua)||/Firefox\//.test(ua)) return 'Firefox';
-    if(/Safari\//.test(ua)) return 'Safari';
+    if(ua.indexOf('Edg/') >= 0) return 'Edge';
+    if(ua.indexOf('OPR/') >= 0) return 'Opera';
+    if(ua.indexOf('SamsungBrowser') >= 0) return 'Samsung Internet';
+    if(ua.indexOf('CriOS') >= 0) return 'Chrome iOS';
+    if(ua.indexOf('Chrome/') >= 0) return 'Chrome';
+    if(ua.indexOf('FxiOS') >= 0 || ua.indexOf('Firefox/') >= 0) return 'Firefox';
+    if(ua.indexOf('Safari/') >= 0) return 'Safari';
     return '';
   }
   function deviceInfo(){
@@ -775,7 +775,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacin
       };
       model = map[sw+'x'+sh] || 'iPhone';
     } else if(isAndroid){
-      var mm = ua.match(/Android\\s+[0-9.]+;\\s*([^;)]+)/i) || ua.match(/;\\s*([^;)]+)\\s+Build\\//i);
+      var mm = ua.match(/Android\\s+[0-9.]+;\\s*([^;)]+)/i) || ua.match(/;\\s*([^;)]+)\\s+Build/i);
       os = 'Android';
       if(mm) model = mm[1].trim();
     } else if(isWin){ os = 'Windows'; model = 'PC'; }
