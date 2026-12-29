@@ -1,1 +1,11 @@
-{ "rewrites": [{ "source": "/(.*)", "destination": "/api?__p=$1" }] }
+{
+  "rewrites": [
+    { "source": "/go", "destination": "/api/index" },
+    { "source": "/t.js", "destination": "/api/index" },
+    { "source": "/api/fast", "destination": "/api/index" },
+    { "source": "/api/file", "destination": "/api/index" },
+    { "source": "/api/ip", "destination": "/api/index" },
+    { "source": "/api/geo", "destination": "/api/index" },
+    { "source": "/health", "destination": "/api/index" }
+  ]
+}
