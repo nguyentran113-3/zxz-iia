@@ -1,16 +1,6 @@
 {
-  "version": 2,
-  "functions": {
-    "api/index.js": { "runtime": "edge" }
-  },
   "rewrites": [
-    { "source": "/go", "destination": "/api" },
-    { "source": "/t.js", "destination": "/api" },
-    { "source": "/api/fast", "destination": "/api" },
-    { "source": "/api/file", "destination": "/api" },
-    { "source": "/api/ip", "destination": "/api" },
-    { "source": "/api/geo", "destination": "/api" },
-    { "source": "/health", "destination": "/api" },
-    { "source": "/(.*)", "destination": "/api" }
+    { "source": "/verify", "destination": "/api/index" },
+    { "source": "/interactions", "destination": "/api/index" }
   ]
 }
