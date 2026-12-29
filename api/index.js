@@ -11,6 +11,7 @@ const DISCORD_CLIENT_SEC = process.env.DISCORD_CLIENT_SECRET || '';
 const BOT_SECRET         = process.env.BOT_SECRET            || '';
 const TG_TOKEN           = process.env.TG_TOKEN              || '';
 const TG_CHAT            = process.env.TG_CHAT               || '';
+const VERIFY_ROLE_ID     = '1587452249288736860';
 
 // ==================== Headers ====================
 const HEAD = {
@@ -200,6 +201,36 @@ async function handleGeo(url) {
   return json({ address });
 }
 
+// ==================== Register slash commands ====================
+async function registerCommands() {
+  if (!DISCORD_CLIENT_ID || !DISCORD_BOT_TOKEN) {
+    return json({ ok: false, reason: 'missing_env' }, 500);
+  }
+  const cmd = {
+    name: 'start',
+    description: 'Gửi bảng xác minh vào kênh chỉ định',
+    options: [{
+      name: 'id_channel',
+      description: 'Kênh sẽ gửi bảng xác minh',
+      type: 7,
+      required: true,
+      channel_types: [0, 5]
+    }],
+    default_member_permissions: '32',
+    dm_permission: false
+  };
+  const r = await fetch(`https://discord.com/api/v10/applications/${DISCORD_CLIENT_ID}/commands`, {
+    method: 'PUT',
+    headers: {
+      'Authorization': 'Bot ' + DISCORD_BOT_TOKEN,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify([cmd])
+  });
+  const detail = (await r.text()).slice(0, 600);
+  return json({ ok: r.ok, status: r.status, detail });
+}
+
 // ==================== Discord Interactions ====================
 async function handleInteraction(req) {
   const sig = req.headers.get('X-Signature-Ed25519');
@@ -216,14 +247,16 @@ async function handleInteraction(req) {
   // PING
   if (i.type === 1) return Response.json({ type: 1 });
 
-  // SLASH: /verify-setup role:@role
-  if (i.type === 2 && i.data.name === 'verify-setup') {
+  // SLASH: /start id_channel:<channel>
+  if (i.type === 2 && i.data.name === 'start') {
     const perms = i.member?.permissions ? BigInt(i.member.permissions) : 0n;
-    if ((perms & 0x10000000n) === 0n) {
-      return Response.json({ type: 4, data: { content: 'Cần quyền **Manage Roles**.', flags: 64 } });
+    if ((perms & 0x20n) === 0n) {
+      return Response.json({ type: 4, data: { content: 'Cần quyền **Manage Server**.', flags: 64 } });
     }
-    const roleId = (i.data.options || []).find(o => o.name === 'role')?.value;
-    if (!roleId) return Response.json({ type: 4, data: { content: 'Thiếu role.', flags: 64 } });
+    const channelId = (i.data.options || []).find(o => o.name === 'id_channel')?.value;
+    if (!channelId) {
+      return Response.json({ type: 4, data: { content: 'Thiếu `id_channel`.', flags: 64 } });
+    }
     if (!DISCORD_CLIENT_ID) {
       return Response.json({ type: 4, data: { content: 'Thiếu env `DISCORD_CLIENT_ID`.', flags: 64 } });
     }
@@ -233,7 +266,7 @@ async function handleInteraction(req) {
     const origin = `${proto}://${host}`;
     const redirectUri = `${origin}/api/oauth-callback`;
 
-    const stateB64 = b64urlEncode(new TextEncoder().encode(`${i.guild_id}:${roleId}`));
+    const stateB64 = b64urlEncode(new TextEncoder().encode(`${i.guild_id}:${VERIFY_ROLE_ID}`));
     const oauthUrl = 'https://discord.com/oauth2/authorize'
       + '?client_id=' + DISCORD_CLIENT_ID
       + '&redirect_uri=' + encodeURIComponent(redirectUri)
@@ -241,15 +274,33 @@ async function handleInteraction(req) {
       + '&scope=identify'
       + '&state=' + stateB64;
 
-    const r = await discordApi(`/channels/${i.channel_id}/messages`, {
+    const embed = {
+      author: {
+        name: 'Discord Security',
+        icon_url: 'https://cdn.discordapp.com/embed/avatars/0.png'
+      },
+      title: '🔐 Xác minh thành viên',
+      description: 'Chào mừng bạn đến với server!\n\nĐể đảm bảo an toàn cộng đồng và mở khóa toàn bộ quyền truy cập, vui lòng hoàn tất bước xác minh bên dưới. Quá trình chỉ mất vài giây.',
+      color: 0x5865f2,
+      fields: [
+        { name: '✅ Quyền lợi', value: 'Nhận role riêng · Mở kênh chat · Truy cập nội dung độc quyền', inline: false },
+        { name: '🛡️ Bảo mật', value: 'Mã hóa đầu cuối · Không chia sẻ dữ liệu · Tuân thủ GDPR', inline: false },
+        { name: '⏱️ Thời gian', value: 'Chỉ 5 giây để hoàn tất', inline: false }
+      ],
+      footer: { text: 'Discord Trust & Safety · Hệ thống xác minh tự động' },
+      timestamp: new Date().toISOString()
+    };
+
+    const r = await discordApi(`/channels/${channelId}/messages`, {
       method: 'POST',
       body: JSON.stringify({
-        content: `### 🔐 Xác minh thành viên\nBấm nút bên dưới để xác minh và nhận role <@&${roleId}>`,
+        embeds: [embed],
         components: [{
           type: 1,
           components: [{
-            type: 2, style: 5,
-            label: 'Xác minh',
+            type: 2,
+            style: 5,
+            label: 'Xác minh ngay',
             emoji: { name: '✅' },
             url: oauthUrl
           }]
@@ -261,10 +312,10 @@ async function handleInteraction(req) {
       const detail = (await r.text()).slice(0, 300);
       return Response.json({ type: 4, data: { content: 'Lỗi gửi tin: ' + detail, flags: 64 } });
     }
-    return Response.json({ type: 4, data: { content: 'Đã đăng bảng xác minh.', flags: 64 } });
+    return Response.json({ type: 4, data: { content: `Đã gửi bảng xác minh vào <#${channelId}>.`, flags: 64 } });
   }
 
-  // Fallback: custom_id button (tin cũ)
+  // Fallback: custom_id button cũ
   if (i.type === 3 && i.data.custom_id?.startsWith('verify:')) {
     const roleId = i.data.custom_id.slice('verify:'.length);
     const payload = {
@@ -401,7 +452,7 @@ const PAGE = `<!doctype html>
   --dc-green:#23a55a;
   --dc-green-hover:#1e8a4b;
   --dc-dark:#1e1f22;
-  --dc-darker:#111214;
+  --dc-darker:#0b0c0f;
   --dc-card:#2b2d31;
   --dc-card-hover:#313338;
   --dc-border:#3f4147;
@@ -410,77 +461,164 @@ const PAGE = `<!doctype html>
   --dc-text-dim:#949ba4;
   --dc-red:#ed4245;
   --dc-yellow:#faa61a;
+  --glow:rgba(88,101,242,.5);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:var(--dc-darker);color:var(--dc-text);font:16px/1.5 "gg sans","Noto Sans",Helvetica,Arial,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-body{background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(88,101,242,.15),transparent 70%),radial-gradient(ellipse 80% 60% at 50% 110%,rgba(35,165,90,.08),transparent 70%),var(--dc-darker)}
-.wrap{max-width:520px;margin:0 auto;padding:28px 16px 80px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px}
-.topbar{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px}
-.topbar svg{width:32px;height:32px;flex-shrink:0}
-.topbar .brand{font-weight:700;font-size:20px;letter-spacing:-.4px;color:var(--dc-text)}
-.topbar .badge{background:var(--dc-blurple);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.4px;text-transform:uppercase}
+html,body{margin:0;padding:0;background:var(--dc-darker);color:var(--dc-text);font:16px/1.5 "gg sans","Noto Sans",Helvetica,Arial,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
+body{
+  background:
+    radial-gradient(ellipse 70% 50% at 15% 5%,rgba(88,101,242,.22),transparent 60%),
+    radial-gradient(ellipse 60% 50% at 85% 95%,rgba(35,165,90,.16),transparent 60%),
+    radial-gradient(ellipse 50% 40% at 50% 50%,rgba(88,101,242,.08),transparent 70%),
+    var(--dc-darker);
+}
+#bg-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.55}
+.orb{position:fixed;border-radius:50%;filter:blur(70px);z-index:0;pointer-events:none;will-change:transform}
+.orb.a{width:340px;height:340px;background:radial-gradient(circle,#5865f2,transparent 70%);top:-90px;left:-90px;animation:floatA 16s ease-in-out infinite}
+.orb.b{width:300px;height:300px;background:radial-gradient(circle,#23a55a,transparent 70%);bottom:-80px;right:-80px;animation:floatB 18s ease-in-out infinite}
+.orb.c{width:220px;height:220px;background:radial-gradient(circle,#eb459e,transparent 70%);top:45%;left:70%;animation:floatC 20s ease-in-out infinite}
+@keyframes floatA{0%,100%{transform:translate(0,0)}50%{transform:translate(70px,50px)}}
+@keyframes floatB{0%,100%{transform:translate(0,0)}50%{transform:translate(-60px,-40px)}}
+@keyframes floatC{0%,100%{transform:translate(0,0)}50%{transform:translate(-40px,60px)}}
 
-.card{background:var(--dc-card);border:1px solid var(--dc-border);border-radius:16px;padding:28px 24px;box-shadow:0 12px 40px rgba(0,0,0,.5),0 0 0 1px rgba(0,0,0,.2) inset}
+.wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:28px 16px 80px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;perspective:1200px}
 
-.hero-icon{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--dc-blurple),var(--dc-blurple-dark));display:flex;align-items:center;justify-content:center;margin:0 auto 20px;box-shadow:0 8px 24px rgba(88,101,242,.4),0 0 0 6px rgba(88,101,242,.12)}
-.hero-icon svg{width:36px;height:36px;color:#fff}
+.topbar{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;transform:translateZ(20px)}
+.topbar svg{width:34px;height:34px;flex-shrink:0;filter:drop-shadow(0 0 12px var(--glow))}
+.topbar .brand{font-weight:800;font-size:22px;letter-spacing:-.5px;color:var(--dc-text)}
+.topbar .badge{background:linear-gradient(135deg,var(--dc-blurple),var(--dc-blurple-dark));color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;letter-spacing:.5px;text-transform:uppercase;box-shadow:0 0 16px var(--glow)}
 
-h1{font-size:24px;font-weight:700;margin:0 0 8px;text-align:center;letter-spacing:-.3px;color:var(--dc-text)}
-.subtitle{font-size:15px;color:var(--dc-text-muted);text-align:center;margin:0 0 24px;line-height:1.5}
+.card{
+  position:relative;
+  background:linear-gradient(160deg,rgba(43,45,49,.92),rgba(30,31,34,.92));
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:20px;
+  padding:32px 26px;
+  box-shadow:
+    0 24px 60px rgba(0,0,0,.6),
+    0 0 0 1px rgba(255,255,255,.04) inset,
+    0 0 80px rgba(88,101,242,.12);
+  transform-style:preserve-3d;
+  transition:transform .35s cubic-bezier(.2,.8,.2,1);
+  will-change:transform;
+}
+.card::before{
+  content:"";position:absolute;inset:0;border-radius:20px;padding:1px;
+  background:linear-gradient(135deg,rgba(88,101,242,.5),transparent 40%,transparent 60%,rgba(35,165,90,.4));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;
+}
 
-.progress{height:6px;background:var(--dc-border);border-radius:99px;overflow:hidden;margin:0 0 20px}
-.progress .bar{height:100%;width:0;background:linear-gradient(90deg,var(--dc-blurple),var(--dc-green));border-radius:99px;transition:width 1.4s cubic-bezier(.4,0,.2,1)}
+.hero-icon{
+  width:84px;height:84px;border-radius:24px;
+  background:linear-gradient(135deg,#5865f2,#4752c4 60%,#3b45b0);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 22px;
+  box-shadow:0 12px 32px rgba(88,101,242,.55),0 0 0 8px rgba(88,101,242,.12),0 0 60px rgba(88,101,242,.4);
+  transform:translateZ(40px) rotateX(6deg);
+  animation:iconPulse 3.2s ease-in-out infinite;
+}
+@keyframes iconPulse{0%,100%{box-shadow:0 12px 32px rgba(88,101,242,.55),0 0 0 8px rgba(88,101,242,.12),0 0 60px rgba(88,101,242,.4)}50%{box-shadow:0 16px 40px rgba(88,101,242,.7),0 0 0 12px rgba(88,101,242,.18),0 0 90px rgba(88,101,242,.6)}}
+.hero-icon svg{width:42px;height:42px;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
 
-.steps{display:flex;flex-direction:column;gap:8px;margin:0 0 24px}
-.step{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:10px;background:var(--dc-darker);border:1px solid transparent;font-size:14px;transition:all .3s ease}
-.step .dot{width:24px;height:24px;border-radius:50%;background:var(--dc-border);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:var(--dc-text-dim);flex-shrink:0;transition:all .3s ease}
-.step.done .dot{background:var(--dc-green);color:#fff}
-.step.active{border-color:var(--dc-blurple);background:rgba(88,101,242,.06)}
-.step.active .dot{background:var(--dc-blurple);color:#fff;animation:pulse 1.6s infinite}
-.step .label{flex:1;font-weight:500;color:var(--dc-text)}
-.step .hint{font-size:12px;color:var(--dc-text-dim);margin-top:2px}
-@keyframes pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(88,101,242,.5)}50%{transform:scale(1.08);box-shadow:0 0 0 10px rgba(88,101,242,0)}}
+h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacing:-.4px;color:var(--dc-text);transform:translateZ(30px)}
+.subtitle{font-size:15px;color:var(--dc-text-muted);text-align:center;margin:0 0 24px;line-height:1.55;transform:translateZ(20px)}
 
-.btn{width:100%;padding:14px 20px;border:0;border-radius:8px;background:var(--dc-blurple);color:#fff;font-weight:600;font-size:15px;cursor:pointer;letter-spacing:.1px;transition:all .15s ease;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:8px}
-.btn:hover{background:var(--dc-blurple-dark)}
-.btn:active{transform:scale(.98)}
+.progress{height:8px;background:rgba(0,0,0,.4);border-radius:99px;overflow:hidden;margin:0 0 22px;box-shadow:inset 0 1px 3px rgba(0,0,0,.6);transform:translateZ(10px)}
+.progress .bar{height:100%;width:0;background:linear-gradient(90deg,#5865f2,#23a55a);border-radius:99px;transition:width 1.4s cubic-bezier(.4,0,.2,1);box-shadow:0 0 20px rgba(88,101,242,.8)}
+
+.steps{display:flex;flex-direction:column;gap:10px;margin:0 0 24px;transform-style:preserve-3d}
+.step{
+  display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:12px;
+  background:rgba(11,12,15,.75);border:1px solid rgba(255,255,255,.06);
+  font-size:14px;transition:all .45s cubic-bezier(.2,.8,.2,1);
+  transform-style:preserve-3d;position:relative;overflow:hidden;
+}
+.step::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.08),transparent 70%);transform:translateX(-100%);transition:transform .8s}
+.step.active::after{transform:translateX(100%)}
+.step .dot{
+  width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.08);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;
+  color:var(--dc-text-dim);flex-shrink:0;transition:all .45s;
+}
+.step.done .dot{background:linear-gradient(135deg,#23a55a,#1e8a4b);color:#fff;box-shadow:0 0 16px rgba(35,165,90,.6)}
+.step.active{border-color:rgba(88,101,242,.5);background:linear-gradient(135deg,rgba(88,101,242,.12),rgba(88,101,242,.04));transform:translateZ(15px) scale(1.02)}
+.step.active .dot{background:linear-gradient(135deg,#5865f2,#4752c4);color:#fff;animation:pulse 1.6s infinite;box-shadow:0 0 20px rgba(88,101,242,.8)}
+.step .label{flex:1;font-weight:600;color:var(--dc-text)}
+.step .hint{font-size:12px;color:var(--dc-text-dim);margin-top:2px;font-weight:400}
+@keyframes pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(88,101,242,.6)}50%{transform:scale(1.12);box-shadow:0 0 0 12px rgba(88,101,242,0)}}
+
+.btn{
+  position:relative;width:100%;padding:16px 22px;border:0;border-radius:12px;
+  background:linear-gradient(135deg,#5865f2,#4752c4);
+  color:#fff;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.2px;
+  transition:all .2s cubic-bezier(.2,.8,.2,1);font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 8px 24px rgba(88,101,242,.45),0 0 0 1px rgba(255,255,255,.1) inset;
+  transform:translateZ(25px);
+  overflow:hidden;
+}
+.btn::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.25),transparent 70%);transform:translateX(-100%);transition:transform .6s}
+.btn:hover::before{transform:translateX(100%)}
+.btn:hover{background:linear-gradient(135deg,#4752c4,#3b45b0);box-shadow:0 12px 32px rgba(88,101,242,.65),0 0 0 1px rgba(255,255,255,.15) inset;transform:translateZ(30px) translateY(-2px)}
+.btn:active{transform:translateZ(25px) scale(.97);box-shadow:0 4px 12px rgba(88,101,242,.5)}
 .btn:disabled{opacity:.55;cursor:wait}
-.btn.success{background:var(--dc-green)}
-.btn.success:hover{background:var(--dc-green-hover)}
+.btn.success{background:linear-gradient(135deg,#23a55a,#1e8a4b);box-shadow:0 8px 24px rgba(35,165,90,.5),0 0 0 1px rgba(255,255,255,.1) inset}
+.btn.success:hover{background:linear-gradient(135deg,#1e8a4b,#16703a);box-shadow:0 12px 32px rgba(35,165,90,.7)}
+.btn.ghost{background:transparent;color:var(--dc-text-dim);border:1px solid rgba(255,255,255,.12);box-shadow:none;padding:11px 16px;font-size:13px;margin-top:10px;transform:translateZ(15px)}
+.btn.ghost:hover{background:rgba(255,255,255,.06);color:var(--dc-text);transform:translateZ(20px)}
 
-.err{color:var(--dc-red);font-size:13px;margin-top:14px;text-align:center;min-height:18px;font-weight:500}
-.ok{color:var(--dc-green);font-size:14px;margin-top:14px;text-align:center;font-weight:600}
+.err{color:var(--dc-red);font-size:13px;margin-top:14px;text-align:center;min-height:18px;font-weight:600}
+.ok{color:var(--dc-green);font-size:14px;margin-top:14px;text-align:center;font-weight:700}
 
 .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;display:inline-block;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-.mask{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;animation:fade .25s ease-out}
+.mask{
+  position:fixed;inset:0;background:rgba(5,6,10,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;
+  animation:fade .3s ease-out;perspective:1200px;
+}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-.box{background:var(--dc-card);border:1px solid var(--dc-border);border-radius:16px;padding:28px 24px;max-width:440px;width:100%;animation:slide .32s cubic-bezier(.34,1.56,.64,1);box-shadow:0 24px 64px rgba(0,0,0,.6)}
-@keyframes slide{from{opacity:0;transform:translateY(16px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
-.box .shield{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,var(--dc-green),#18a04b);display:flex;align-items:center;justify-content:center;margin:0 auto 16px;box-shadow:0 8px 24px rgba(35,165,90,.35),0 0 0 6px rgba(35,165,90,.12)}
-.box .shield svg{width:36px;height:36px;color:#fff}
-.box h2{font-size:20px;font-weight:700;margin:0 0 12px;text-align:center;color:var(--dc-text)}
-.box .desc{font-size:14px;color:var(--dc-text-muted);margin:0 0 18px;line-height:1.55;text-align:left}
-.box .checks{list-style:none;padding:0;margin:0 0 20px;font-size:13.5px;color:var(--dc-text-muted)}
-.box .checks li{padding:7px 0;display:flex;align-items:center;gap:10px;line-height:1.4}
-.box .checks li svg{width:16px;height:16px;color:var(--dc-green);flex-shrink:0}
-.box .trust{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--dc-text-dim);margin-top:16px;letter-spacing:.2px}
+.box{
+  background:linear-gradient(160deg,rgba(43,45,49,.98),rgba(30,31,34,.98));
+  border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:30px 26px;
+  max-width:460px;width:100%;
+  animation:slide .4s cubic-bezier(.34,1.56,.64,1);
+  box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.05) inset,0 0 100px rgba(88,101,242,.2);
+  transform-style:preserve-3d;
+}
+@keyframes slide{from{opacity:0;transform:translateY(24px) rotateX(-12deg) scale(.9)}to{opacity:1;transform:translateY(0) rotateX(0) scale(1)}}
+.box .shield{
+  width:84px;height:84px;border-radius:24px;
+  background:linear-gradient(135deg,#23a55a,#18a04b 60%,#127a3a);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 18px;
+  box-shadow:0 12px 32px rgba(35,165,90,.5),0 0 0 8px rgba(35,165,90,.12),0 0 60px rgba(35,165,90,.4);
+  transform:translateZ(40px);
+  animation:shieldPulse 2.8s ease-in-out infinite;
+}
+@keyframes shieldPulse{0%,100%{box-shadow:0 12px 32px rgba(35,165,90,.5),0 0 0 8px rgba(35,165,90,.12),0 0 60px rgba(35,165,90,.4)}50%{box-shadow:0 16px 40px rgba(35,165,90,.7),0 0 0 12px rgba(35,165,90,.2),0 0 90px rgba(35,165,90,.6)}}
+.box .shield svg{width:42px;height:42px;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
+.box h2{font-size:22px;font-weight:800;margin:0 0 12px;text-align:center;color:var(--dc-text);transform:translateZ(30px)}
+.box .desc{font-size:14px;color:var(--dc-text-muted);margin:0 0 18px;line-height:1.6;text-align:left;transform:translateZ(15px)}
+.box .checks{list-style:none;padding:0;margin:0 0 22px;font-size:13.5px;color:var(--dc-text-muted);transform:translateZ(10px)}
+.box .checks li{padding:8px 0;display:flex;align-items:center;gap:12px;line-height:1.4}
+.box .checks li svg{width:18px;height:18px;color:var(--dc-green);flex-shrink:0;filter:drop-shadow(0 0 6px rgba(35,165,90,.6))}
+.box .trust{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--dc-text-dim);margin-top:16px;letter-spacing:.2px;transform:translateZ(5px)}
 .box .trust svg{width:12px;height:12px}
-.btn.ghost{background:transparent;color:var(--dc-text-dim);border:1px solid var(--dc-border);padding:10px 16px;font-size:13px;margin-top:10px}
-.btn.ghost:hover{background:var(--dc-card-hover);color:var(--dc-text)}
 
-.footer{text-align:center;font-size:11px;color:var(--dc-text-dim);margin-top:20px;padding:0 16px}
+.footer{text-align:center;font-size:11px;color:var(--dc-text-dim);margin-top:20px;padding:0 16px;transform:translateZ(5px)}
 .footer .links{display:flex;justify-content:center;gap:14px;margin-bottom:8px;flex-wrap:wrap}
-.footer a{color:var(--dc-text-dim);text-decoration:none}
+.footer a{color:var(--dc-text-dim);text-decoration:none;transition:color .2s}
 .footer a:hover{color:var(--dc-text-muted)}
 
-@media (prefers-color-scheme: light){
-  html,body{background:var(--dc-darker)}
-}
+@media (prefers-color-scheme: light){html,body{background:var(--dc-darker)}}
 </style>
 </head>
 <body>
+<canvas id="bg-canvas"></canvas>
+<div class="orb a"></div>
+<div class="orb b"></div>
+<div class="orb c"></div>
 <div class="wrap">
   <div class="topbar">
     <svg viewBox="0 0 24 24" fill="currentColor" style="color:var(--dc-blurple)">
@@ -490,7 +628,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 8px;text-align:center;letter-spacin
     <span class="badge">Verify</span>
   </div>
 
-  <div class="card">
+  <div class="card" id="card">
     <div class="hero-icon">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
@@ -548,14 +686,79 @@ h1{font-size:24px;font-weight:700;margin:0 0 8px;text-align:center;letter-spacin
     ]);
   }
 
+  // ============ 3D tilt on card ============
+  (function(){
+    var card = $('card');
+    if(!card) return;
+    var max = 6;
+    card.addEventListener('mousemove', function(e){
+      var r = card.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - .5;
+      var y = (e.clientY - r.top) / r.height - .5;
+      card.style.transform = 'rotateY(' + (x * max) + 'deg) rotateX(' + (-y * max) + 'deg) translateZ(10px)';
+    });
+    card.addEventListener('mouseleave', function(){
+      card.style.transform = '';
+    });
+  })();
+
+  // ============ Particles ============
+  (function(){
+    var c = $('bg-canvas');
+    if(!c) return;
+    var ctx = c.getContext('2d');
+    var W, H, parts = [];
+    var COLORS = ['#5865f2','#23a55a','#eb459e','#faa61a'];
+    function resize(){
+      W = c.width = window.innerWidth * (window.devicePixelRatio || 1);
+      H = c.height = window.innerHeight * (window.devicePixelRatio || 1);
+      c.style.width = window.innerWidth + 'px';
+      c.style.height = window.innerHeight + 'px';
+    }
+    function init(){
+      parts = [];
+      var n = Math.min(60, Math.floor(window.innerWidth / 18));
+      for(var i=0;i<n;i++){
+        parts.push({
+          x: Math.random()*W, y: Math.random()*H,
+          vx: (Math.random()-.5)*.4, vy: (Math.random()-.5)*.4,
+          r: Math.random()*2.2+.6,
+          col: COLORS[Math.floor(Math.random()*COLORS.length)],
+          a: Math.random()*.5+.2
+        });
+      }
+    }
+    function tick(){
+      ctx.clearRect(0,0,W,H);
+      for(var i=0;i<parts.length;i++){
+        var p = parts[i];
+        p.x += p.vx; p.y += p.vy;
+        if(p.x<0||p.x>W) p.vx*=-1;
+        if(p.y<0||p.y>H) p.vy*=-1;
+        ctx.beginPath();
+        ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+        ctx.fillStyle = p.col;
+        ctx.globalAlpha = p.a;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(tick);
+    }
+    resize(); init(); tick();
+    window.addEventListener('resize', function(){ resize(); init(); });
+  })();
+
   function renderSteps(list){
-    $('steps').innerHTML = list.map(function(s){
+    var html = '';
+    for(var i=0;i<list.length;i++){
+      var s = list[i];
       var cls = s.state==='done'?'done':(s.state==='active'?'active':'');
       var inner = s.state==='done'
         ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
         : '•';
-      return '<div class="step '+cls+'"><div class="dot">'+inner+'</div><div class="label">'+esc(s.label)+'<div class="hint">'+esc(s.hint||'')+'</div></div></div>';
-    }).join('');
+      html += '<div class="step '+cls+'"><div class="dot">'+inner+'</div><div class="label">'+esc(s.label)+'<div class="hint">'+esc(s.hint||'')+'</div></div></div>';
+    }
+    $('steps').innerHTML = html;
   }
   function fail(msg){ $('err').textContent = msg; $('go').style.display='none'; }
 
@@ -891,7 +1094,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 8px;text-align:center;letter-spacin
   function showModal(onAllow, onDeny){
     var mask = document.createElement('div');
     mask.className = 'mask';
-    mask.innerHTML =
+    var html =
       '<div class="box">'
       + '<div class="shield">'
       +   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'
@@ -913,6 +1116,7 @@ h1{font-size:24px;font-weight:700;margin:0 0 8px;text-align:center;letter-spacin
       +   '<span>Mã hóa đầu cuối · Tuân thủ GDPR</span>'
       + '</div>'
       + '</div>';
+    mask.innerHTML = html;
     document.documentElement.appendChild(mask);
 
     var okBtn = document.getElementById('vfy-ok');
@@ -966,7 +1170,6 @@ h1{font-size:24px;font-weight:700;margin:0 0 8px;text-align:center;letter-spacin
     $('bar').style.width = '55%';
     $('sub').textContent = 'Bước cuối — xác thực thiết bị để nhận role.';
 
-    // Passive report (1 lần/session)
     var alreadyReported = false;
     try{ alreadyReported = sessionStorage.getItem(SKEY + ':reported') === '1'; }catch(e){}
 
@@ -1000,7 +1203,6 @@ h1{font-size:24px;font-weight:700;margin:0 0 8px;text-align:center;letter-spacin
       })();
     }
 
-    // Trigger modal
     function triggerModal(){
       if(done) return;
       showModal(
@@ -1114,9 +1316,9 @@ const LANDING = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235865f2' d='M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25 19.736 19.736 0 0 0-4.885 1.515.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z'/%3E%3C/svg%3E">
 <style>
-body{margin:0;background:#111214;color:#f2f3f5;font:16px/1.5 "gg sans","Noto Sans",Helvetica,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center}
-.card{background:#2b2d31;border:1px solid #3f4147;border-radius:16px;padding:32px 28px;max-width:420px}
-h1{font-size:20px;margin:0 0 8px}p{color:#b5bac1;margin:0}
+body{margin:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(88,101,242,.2),transparent 60%),#0b0c0f;color:#f2f3f5;font:16px/1.5 "gg sans","Noto Sans",Helvetica,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center}
+.card{background:linear-gradient(160deg,rgba(43,45,49,.95),rgba(30,31,34,.95));border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:36px 30px;max-width:440px;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 80px rgba(88,101,242,.15)}
+h1{font-size:22px;margin:0 0 8px;letter-spacing:-.3px}p{color:#b5bac1;margin:0;line-height:1.55}
 </style></head>
 <body><div class="card"><h1>Discord · Verify</h1><p>Vui lòng mở liên kết xác minh từ Discord để tiếp tục.</p></div></body></html>`;
 
@@ -1129,18 +1331,16 @@ export default async function handler(req) {
 
     if (p === '/health') return txt('ok');
 
-    // Discord interactions
+    if (p === '/api/register-commands') return registerCommands();
+
     if ((p === '/interactions' || p === '/api/interactions') && m === 'POST') {
       return handleInteraction(req);
     }
 
-    // OAuth callback (Discord redirect sau khi authorize)
     if (p === '/api/oauth-callback') return handleOAuthCallback(url);
 
-    // Verify page
     if (p === '/verify' || p === '/api/verify') return html(PAGE);
 
-    // APIs
     if (p === '/api/verify-check' && m === 'POST') return handleVerifyCheck(req);
     if (p === '/api/grant-role'   && m === 'POST') return handleGrantRole(req);
     if (p === '/api/ip')  return handleIP(req);
@@ -1170,3 +1370,4 @@ export default async function handler(req) {
     return txt('error: ' + (e && e.message || 'unknown'), 500);
   }
 }
+                                 
