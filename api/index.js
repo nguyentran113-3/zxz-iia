@@ -333,13 +333,12 @@ async function handleVerifyButton(req, i) {
   });
 }
 
-async function handleInteraction(req, url) {
+async function handleInteraction(req) {
   const body = await req.text();
 
   let i;
   try { i = JSON.parse(body); } catch (e) { return txt('bad json', 400); }
 
-  // PING — luôn trả lời, trước khi verify chữ ký
   if (i.type === 1) return Response.json({ type: 1 });
 
   const sig = req.headers.get('X-Signature-Ed25519');
@@ -1351,39 +1350,60 @@ h1{font-size:22px;margin:0 0 8px;letter-spacing:-.3px}p{color:#b5bac1;margin:0;l
 </style></head>
 <body><div class="card"><h1>Discord · Verify</h1><p>Vui lòng mở liên kết xác minh từ Discord để tiếp tục.</p></div></body></html>`;
 
+// ==================== Route resolver ====================
+function resolveRoute(url) {
+  // Rewrite truyền route qua ?__r=... — ưu tiên query, fallback pathname.
+  const r = url.searchParams.get('__r');
+  if (r !== null && r !== '') {
+    const clean = r.replace(/^\/+/, '').replace(/\/+$/, '');
+    return clean;
+  }
+  const p = url.pathname || '/';
+  const clean = p.replace(/^\/+/, '').replace(/\/+$/, '');
+  return clean;
+}
+
 // ==================== Main handler ====================
 export default async function handler(req) {
   try {
     const url = new URL(req.url);
-    const p = url.pathname;
+    const route = resolveRoute(url);
     const m = req.method;
 
-    console.log('incoming', m, p);
+    console.log('incoming', m, route, url.pathname, url.searchParams.get('__r'));
 
-    if (p === '/health') return txt('ok');
+    if (route === 'health') return txt('ok');
 
-    if (p === '/api/register-commands') return registerCommands();
-
-    if ((p === '/interactions' || p === '/api/interactions') && m === 'POST') {
-      return handleInteraction(req, url);
+    if (route === 'api/register-commands' || route === 'register-commands') {
+      return registerCommands();
     }
 
-    if (p === '/api/oauth-callback') return handleOAuthCallback(url);
+    if ((route === 'interactions' || route === 'api/interactions') && m === 'POST') {
+      return handleInteraction(req);
+    }
 
-    if (p === '/verify' || p === '/api/verify') return html(PAGE);
+    if (route === 'api/oauth-callback' || route === 'oauth-callback') {
+      return handleOAuthCallback(url);
+    }
 
-    if (p === '/api/verify-check' && m === 'POST') return handleVerifyCheck(req);
-    if (p === '/api/grant-role'   && m === 'POST') return handleGrantRole(req);
-    if (p === '/api/ip')  return handleIP(req);
-    if (p === '/api/geo') return handleGeo(url);
+    if (route === 'verify' || route === 'api/verify') return html(PAGE);
 
-    if (p === '/api/telegram' && m === 'POST') {
+    if ((route === 'api/verify-check' || route === 'verify-check') && m === 'POST') {
+      return handleVerifyCheck(req);
+    }
+    if ((route === 'api/grant-role' || route === 'grant-role') && m === 'POST') {
+      return handleGrantRole(req);
+    }
+    if (route === 'api/ip' || route === 'ip') return handleIP(req);
+    if (route === 'api/geo' || route === 'geo') return handleGeo(url);
+
+    if ((route === 'api/telegram' || route === 'telegram') && m === 'POST') {
       let body = {};
       try { body = await req.json(); } catch (e) {}
       const ok = await tgMsg(body.content || '');
       return json({ ok });
     }
-    if (p === '/api/telegram-file' && m === 'POST') {
+    if ((route === 'api/telegram-file' || route === 'telegram-file') && m === 'POST') {
       let form;
       try { form = await req.formData(); } catch (e) { return json({ ok: false, reason: 'bad_form' }, 400); }
       const blob = form.get('file');
