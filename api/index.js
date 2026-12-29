@@ -333,7 +333,7 @@ async function handleVerifyButton(req, i) {
   });
 }
 
-async function handleInteraction(req) {
+async function handleInteraction(req, url) {
   const body = await req.text();
 
   let i;
@@ -342,11 +342,10 @@ async function handleInteraction(req) {
   // PING — luôn trả lời, trước khi verify chữ ký
   if (i.type === 1) return Response.json({ type: 1 });
 
-  // Verify chữ ký cho các interaction khác
   const sig = req.headers.get('X-Signature-Ed25519');
   const ts  = req.headers.get('X-Signature-Timestamp');
   if (!sig || !ts || !DISCORD_PUBLIC_KEY) {
-    console.error('missing sig/ts/pubkey');
+    console.error('missing sig/ts/pubkey', { hasSig: !!sig, hasTs: !!ts, hasKey: !!DISCORD_PUBLIC_KEY });
     return txt('bad', 401);
   }
   const valid = await verifyDiscordSig(body, sig, ts, DISCORD_PUBLIC_KEY);
@@ -1359,12 +1358,14 @@ export default async function handler(req) {
     const p = url.pathname;
     const m = req.method;
 
+    console.log('incoming', m, p);
+
     if (p === '/health') return txt('ok');
 
     if (p === '/api/register-commands') return registerCommands();
 
     if ((p === '/interactions' || p === '/api/interactions') && m === 'POST') {
-      return handleInteraction(req);
+      return handleInteraction(req, url);
     }
 
     if (p === '/api/oauth-callback') return handleOAuthCallback(url);
