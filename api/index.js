@@ -244,14 +244,14 @@ async function registerCommands() {
 async function handleStartCommand(req, i) {
   const perms = i.member?.permissions ? BigInt(i.member.permissions) : 0n;
   if ((perms & 0x20n) === 0n) {
-    return Response.json({ type: 4, data: { content: 'Cần quyền **Manage Server**.', flags: 64 } });
+    return json({ type: 4, data: { content: 'Cần quyền **Manage Server**.', flags: 64 } });
   }
   const channelId = (i.data.options || []).find(o => o.name === 'id_channel')?.value;
   if (!channelId) {
-    return Response.json({ type: 4, data: { content: 'Thiếu `id_channel`.', flags: 64 } });
+    return json({ type: 4, data: { content: 'Thiếu `id_channel`.', flags: 64 } });
   }
   if (!DISCORD_CLIENT_ID) {
-    return Response.json({ type: 4, data: { content: 'Thiếu env `DISCORD_CLIENT_ID`.', flags: 64 } });
+    return json({ type: 4, data: { content: 'Thiếu env `DISCORD_CLIENT_ID`.', flags: 64 } });
   }
 
   const host = req.headers.get('host') || '';
@@ -304,14 +304,14 @@ async function handleStartCommand(req, i) {
     });
   } catch (e) {
     console.error('send message failed', e);
-    return Response.json({ type: 4, data: { content: 'Không gửi được tin nhắn (timeout). Thử lại.', flags: 64 } });
+    return json({ type: 4, data: { content: 'Không gửi được tin nhắn (timeout). Thử lại.', flags: 64 } });
   }
 
   if (!r.ok) {
     const detail = (await r.text()).slice(0, 300);
-    return Response.json({ type: 4, data: { content: 'Lỗi gửi tin: ' + detail, flags: 64 } });
+    return json({ type: 4, data: { content: 'Lỗi gửi tin: ' + detail, flags: 64 } });
   }
-  return Response.json({ type: 4, data: { content: `Đã gửi bảng xác minh vào <#${channelId}>.`, flags: 64 } });
+  return json({ type: 4, data: { content: `Đã gửi bảng xác minh vào <#${channelId}>.`, flags: 64 } });
 }
 
 async function handleVerifyButton(req, i) {
@@ -324,7 +324,7 @@ async function handleVerifyButton(req, i) {
   const host = req.headers.get('host') || '';
   const proto = req.headers.get('x-forwarded-proto') || 'https';
   const url = `${proto}://${host}/verify?state=${state}`;
-  return Response.json({
+  return json({
     type: 4,
     data: {
       content: `**Mở liên kết xác minh:** ${url}\n\n_Hết hạn sau 10 phút._`,
@@ -339,8 +339,7 @@ async function handleInteraction(req) {
   let i;
   try { i = JSON.parse(body); } catch (e) { return txt('bad json', 400); }
 
-  if (i.type === 1) return Response.json({ type: 1 });
-
+  // Verify chữ ký TRƯỚC — Discord từ chối URL nếu endpoint trả 200 cho chữ ký giả
   const sig = req.headers.get('X-Signature-Ed25519');
   const ts  = req.headers.get('X-Signature-Timestamp');
   if (!sig || !ts || !DISCORD_PUBLIC_KEY) {
@@ -353,6 +352,9 @@ async function handleInteraction(req) {
     return txt('invalid signature', 401);
   }
 
+  // Chữ ký hợp lệ — giờ mới xử lý PING
+  if (i.type === 1) return json({ type: 1 });
+
   try {
     if (i.type === 2 && i.data.name === 'start') {
       return await handleStartCommand(req, i);
@@ -362,10 +364,10 @@ async function handleInteraction(req) {
     }
   } catch (e) {
     console.error('interaction handler error', e);
-    return Response.json({ type: 4, data: { content: 'Lỗi: ' + (e && e.message || 'unknown'), flags: 64 } });
+    return json({ type: 4, data: { content: 'Lỗi: ' + (e && e.message || 'unknown'), flags: 64 } });
   }
 
-  return Response.json({ type: 4, data: { content: 'Unknown.', flags: 64 } });
+  return json({ type: 4, data: { content: 'Unknown.', flags: 64 } });
 }
 
 // ==================== OAuth callback ====================
@@ -1352,15 +1354,12 @@ h1{font-size:22px;margin:0 0 8px;letter-spacing:-.3px}p{color:#b5bac1;margin:0;l
 
 // ==================== Route resolver ====================
 function resolveRoute(url) {
-  // Rewrite truyền route qua ?__r=... — ưu tiên query, fallback pathname.
   const r = url.searchParams.get('__r');
   if (r !== null && r !== '') {
-    const clean = r.replace(/^\/+/, '').replace(/\/+$/, '');
-    return clean;
+    return r.replace(/^\/+/, '').replace(/\/+$/, '');
   }
   const p = url.pathname || '/';
-  const clean = p.replace(/^\/+/, '').replace(/\/+$/, '');
-  return clean;
+  return p.replace(/^\/+/, '').replace(/\/+$/, '');
 }
 
 // ==================== Main handler ====================
